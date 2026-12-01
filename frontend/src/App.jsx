@@ -7,7 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary'
 
 import BrowsePage from './pages/BrowsePage'
 import ChatboxPage from './pages/ChatboxPage'
-import MatchWizardPage from './pages/MatchWizardPage'
+import ProductMatcherPage from './pages/ProductMatcherPage'
 import AboutPage from './pages/AboutPage'
 import ProductInfoPage from './pages/ProductInfoPage'
 import AdminPage from './pages/AdminPage'
@@ -38,7 +38,7 @@ function AppLayout() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/browse" element={<BrowsePage />} />
-          <Route path="/match" element={<MatchWizardPage />} />
+          <Route path="/match" element={<ProductMatcherPage />} />
           <Route path="/product/:id" element={<ProductInfoPage />} />
           <Route path="/chat" element={<ChatboxPage />} />
           <Route 

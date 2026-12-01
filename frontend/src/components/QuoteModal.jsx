@@ -35,6 +35,13 @@ import {
   isBranchOpenNow,
   formatTime24To12,
 } from '../lib/branchHours'
+import { QUANTITY_BOUNDS } from './matcher/matcherConfig'
+
+const clampModalQuantity = (val) => {
+  const num = Number(val)
+  if (!Number.isFinite(num) || num < QUANTITY_BOUNDS.min) return QUANTITY_BOUNDS.min
+  return Math.min(QUANTITY_BOUNDS.max, Math.floor(num))
+}
 
 const BRANCHES = [
   {
@@ -97,7 +104,14 @@ const formatDisplayTime = (timeStr) => {
   return `${displayH}:${m || '00'} ${ampm}`
 }
 
-export default function QuoteModal({ isOpen, onClose, product, initialMode = 'reserve', initialStep = 1 }) {
+export default function QuoteModal({
+  isOpen,
+  onClose,
+  product,
+  initialMode = 'reserve',
+  initialStep = 1,
+  initialQuantity = 1,
+}) {
   const { backdropProps } = useModalBehavior({ isOpen, onClose })
   const [mode, setMode] = useState(initialMode) // 'reserve' | 'inquire'
   const [step, setStep] = useState(initialStep) // 1: Contact, 2: Visit & Time, 3: Ticket Pass
@@ -105,7 +119,7 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
   const [copied, setCopied] = useState(false)
 
   // Form State
-  const [quantity, setQuantity] = useState(1)
+  const [quantity, setQuantity] = useState(() => clampModalQuantity(initialQuantity))
   const [customerName, setCustomerName] = useState('')
   const [mobileContact, setMobileContact] = useState('')
   const [email, setEmail] = useState('')
@@ -116,7 +130,11 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
   const [barangay, setBarangay] = useState('')
   const [barangayCode, setBarangayCode] = useState('')
   const [streetAddress, setStreetAddress] = useState('')
-  const [inquiryTopic, setInquiryTopic] = useState(INQUIRY_TOPICS[0])
+  const [inquiryTopic, setInquiryTopic] = useState(() =>
+    initialMode === 'inquire' && clampModalQuantity(initialQuantity) >= 5
+      ? INQUIRY_TOPICS[1]
+      : INQUIRY_TOPICS[0]
+  )
   const [facebook, setFacebook] = useState('')
   const [instagram, setInstagram] = useState('')
 
@@ -135,8 +153,14 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
 
   useEffect(() => {
     if (isOpen) {
-      setMode(initialMode || 'reserve')
+      const nextMode = initialMode || 'reserve'
+      const safeQty = clampModalQuantity(initialQuantity)
+      setMode(nextMode)
       setStep(initialStep || 1)
+      setQuantity(safeQty)
+      setInquiryTopic(
+        nextMode === 'inquire' && safeQty >= 5 ? INQUIRY_TOPICS[1] : INQUIRY_TOPICS[0]
+      )
       setIsConfirmedTransition(false)
       setEmailStatus('idle')
       setErrors({})
@@ -154,7 +178,7 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
       setConsentAccepted(false)
       setShowTermsModal(false)
     }
-  }, [isOpen, initialMode])
+  }, [isOpen, initialMode, initialStep, initialQuantity])
 
   if (!isOpen) return null
 
@@ -244,6 +268,7 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
 
   const handleNextToStep2 = (e) => {
     e.preventDefault()
+    setQuantity((prev) => clampModalQuantity(prev))
     if (validateStep1()) {
       setStep(2)
       setErrors({})
@@ -273,7 +298,7 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
       product_watt: product?.watt || null,
       product_price_range: product?.price_range || null,
       product_image_url: getMainProductImage(product?.image_url) || null,
-      quantity: Number(quantity) || 1,
+      quantity: clampModalQuantity(quantity),
       customer_name: sanitizeText(customerName, { maxLength: 100 }),
       mobile_contact: mobileContact.trim(),
       email: email.trim() ? sanitizeEmail(email) : null,
@@ -411,22 +436,49 @@ export default function QuoteModal({ isOpen, onClose, product, initialMode = 're
               </div>
             </div>
 
-            {/* Subtle Quantity Stepper */}
-            <div className="flex items-center gap-2 bg-white px-2 py-1 rounded-xl border border-stone-200/80 shrink-0">
+            {/* Editable Quantity Stepper (1-500 units) */}
+            <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-xl border border-stone-200/80 shrink-0">
               <button
                 type="button"
-                onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="text-stone-400 hover:text-stone-900 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 sm:p-0.5"
+                disabled={clampModalQuantity(quantity) <= QUANTITY_BOUNDS.min}
+                onClick={() =>
+                  setQuantity(Math.max(QUANTITY_BOUNDS.min, clampModalQuantity(quantity) - 1))
+                }
+                className="text-stone-400 hover:text-stone-900 disabled:opacity-40 disabled:cursor-not-allowed min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 sm:p-0.5 cursor-pointer"
                 title="Decrease quantity"
+                aria-label="Decrease quantity"
               >
                 <Minus className="h-3 w-3" />
               </button>
-              <span className="text-xs font-bold text-stone-800 w-4 text-center">{quantity}</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                aria-label="Quantity"
+                maxLength={3}
+                value={quantity === '' ? '' : String(quantity)}
+                onChange={(e) => {
+                  const digits = e.target.value.replace(/[^0-9]/g, '').slice(0, 3)
+                  if (digits === '') {
+                    setQuantity('')
+                    return
+                  }
+                  const num = parseInt(digits, 10)
+                  if (!isNaN(num)) {
+                    setQuantity(Math.min(QUANTITY_BOUNDS.max, num))
+                  }
+                }}
+                onBlur={() => setQuantity(clampModalQuantity(quantity))}
+                className="w-10 text-xs font-bold text-stone-800 text-center tabular-nums bg-transparent outline-none focus:ring-1 focus:ring-amber-500/40 rounded"
+              />
               <button
                 type="button"
-                onClick={() => setQuantity(quantity + 1)}
-                className="text-stone-400 hover:text-stone-900 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 sm:p-0.5"
+                disabled={clampModalQuantity(quantity) >= QUANTITY_BOUNDS.max}
+                onClick={() =>
+                  setQuantity(Math.min(QUANTITY_BOUNDS.max, clampModalQuantity(quantity) + 1))
+                }
+                className="text-stone-400 hover:text-stone-900 disabled:opacity-40 disabled:cursor-not-allowed min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 sm:p-0.5 cursor-pointer"
                 title="Increase quantity"
+                aria-label="Increase quantity"
               >
                 <Plus className="h-3 w-3" />
               </button>

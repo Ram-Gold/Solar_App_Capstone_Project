@@ -1,79 +1,57 @@
-// Direct numeric input control with quick-tap preset pills (RAM-12)
-// Uses native inputmode="numeric" for mobile keypads and tabular-nums alignment.
+// Direct numeric input control with quick-tap preset pills (ADR-0009)
+// Preserves invalid raw entries so strict validators surface clear inline errors instead of silently mutating input.
+import { parseStrictWholeNumber } from './matcherConfig'
 
 export default function NumericCriterionInput({
   id,
   label,
-  helperText,
+  tooltip = null,
   value,
   onChange,
   presets = [],
   prefix = '',
   suffix = '',
   placeholder = '',
-  min = 1,
-  max,
   allowAny = false,
-  anyLabel = 'Any',
-  compact = false,
   variant = 'matcher', // 'matcher' (neutral/amber) | 'modal' (jds tokens)
   error = '',
+  maxLength = 12,
 }) {
   const isAny = value === 'any' || value === '' || value === null || value === undefined
   const displayValue = isAny ? '' : String(value)
 
   const handleInputChange = (e) => {
-    const raw = e.target.value
-    if (raw === '') {
+    const raw = e.target.value.slice(0, maxLength)
+    if (raw.trim() === '') {
       onChange(allowAny ? 'any' : '')
       return
     }
-    const digitsOnly = raw.replace(/[^0-9]/g, '')
-    if (digitsOnly === '') {
-      onChange(allowAny ? 'any' : '')
+    const parsed = parseStrictWholeNumber(raw)
+    if (parsed.valid) {
+      onChange(parsed.value)
       return
     }
-    let num = parseInt(digitsOnly, 10)
-    if (isNaN(num)) return
-    if (typeof max === 'number' && num > max) num = max
-    onChange(num)
-  }
-
-  const handleBlur = () => {
-    if (!allowAny && (value === '' || value === null || value === undefined || Number(value) < min)) {
-      onChange(min)
-    }
+    // Preserve raw invalid string so strict validation renders an inline error
+    onChange(raw)
   }
 
   const isModal = variant === 'modal'
 
   return (
-    <div className={compact ? 'space-y-2' : 'space-y-3'}>
-      {(label || helperText) && (
-        <div>
-          {label && (
-            <label
-              htmlFor={id}
-              className={
-                isModal
-                  ? 'block text-label-md font-bold text-jds-on-surface'
-                  : 'block text-xs font-semibold text-neutral-900 dark:text-white'
-              }
-            >
-              {label}
-            </label>
-          )}
-          {helperText && (
-            <p
-              className={
-                isModal
-                  ? 'text-[12px] text-jds-on-surface-variant/80 mt-0.5'
-                  : 'text-xs text-neutral-500 dark:text-neutral-400 mt-0.5'
-              }
-            >
-              {helperText}
-            </p>
-          )}
+    <div className="space-y-2">
+      {label && (
+        <div className="min-h-[22px] flex items-center gap-1.5">
+          <label
+            htmlFor={id}
+            className={
+              isModal
+                ? 'block text-label-md font-bold text-jds-on-surface'
+                : 'block text-xs font-semibold text-neutral-900 dark:text-white'
+            }
+          >
+            {label}
+          </label>
+          {tooltip}
         </div>
       )}
 
@@ -92,19 +70,16 @@ export default function NumericCriterionInput({
           id={id}
           type="text"
           inputMode="numeric"
-          pattern="[0-9]*"
+          maxLength={maxLength}
           value={displayValue}
           onChange={handleInputChange}
-          onBlur={handleBlur}
-          placeholder={isAny && allowAny ? anyLabel : placeholder}
-          aria-label={label || id}
+          placeholder={isAny && allowAny ? 'Any' : placeholder}
+          aria-label={label || undefined}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`w-full tabular-nums font-semibold outline-none transition-all ${
+          className={`w-full h-10 text-sm rounded-xl tabular-nums font-semibold outline-none transition-all ${
             prefix ? 'pl-8' : 'pl-3.5'
           } ${suffix ? 'pr-14' : 'pr-3.5'} ${
-            compact ? 'py-2 text-sm rounded-xl' : 'py-2.5 sm:py-3 text-base sm:text-lg rounded-xl'
-          } ${
             error
               ? isModal
                 ? 'bg-white border border-red-500 text-jds-on-surface focus:border-red-500 focus:ring-2 focus:ring-red-500/20'
@@ -140,11 +115,14 @@ export default function NumericCriterionInput({
         <div className="flex flex-wrap gap-1.5">
           {presets.map((preset) => {
             const presetVal = typeof preset === 'object' ? preset.value : preset
-            const presetLabel = typeof preset === 'object' ? preset.label : `${preset}${suffix ? suffix.trim() : ''}`
+            const presetLabel =
+              typeof preset === 'object'
+                ? preset.label
+                : `${preset}${suffix ? suffix.trim() : ''}`
             const isSelected =
               presetVal === 'any'
                 ? isAny
-                : !isAny && Number(value) === Number(presetVal)
+                : !isAny && typeof value === 'number' && value === Number(presetVal)
 
             return (
               <button

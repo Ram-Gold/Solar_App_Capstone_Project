@@ -4,7 +4,7 @@ Date: 2026-11-26
 
 ## Status
 
-Accepted
+Partially superseded by [ADR-0009](./0009-direct-entry-only-product-matcher.md) (Decision 1 Two-Door Hybrid Architecture is deprecated; Decisions 2 and 3 on client-side spec inference, transparent scoring, strict positive criteria, and null-price segregation remain active)
 
 ## Context
 

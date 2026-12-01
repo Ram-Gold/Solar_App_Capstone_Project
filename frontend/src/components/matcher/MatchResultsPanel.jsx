@@ -24,6 +24,7 @@ export default function MatchResultsPanel({
   onAdjustSpecs,
   onRestart,
   onConsultAssistant,
+  onInquireProduct,
   showFooterActions = true,
 }) {
   const topMatch = matchResult?.matches?.[0]
@@ -243,13 +244,24 @@ export default function MatchResultsPanel({
 
                   {/* Single Clear CTA */}
                   <div className="pt-1">
-                    <Link
-                      to={`/product/${topMatch.product.id}`}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98]"
-                    >
-                      <span>Inquire this</span>
-                      <ArrowUpRight className="size-3.5" />
-                    </Link>
+                    {onInquireProduct ? (
+                      <button
+                        type="button"
+                        onClick={() => onInquireProduct(topMatch.product, quantity)}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98] cursor-pointer"
+                      >
+                        <span>Inquire this</span>
+                        <ArrowUpRight className="size-3.5" />
+                      </button>
+                    ) : (
+                      <Link
+                        to={`/product/${topMatch.product.id}`}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full bg-neutral-900 hover:bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-100 text-xs font-semibold shadow-xs transition-all duration-150 active:scale-[0.98]"
+                      >
+                        <span>Inquire this</span>
+                        <ArrowUpRight className="size-3.5" />
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
@@ -312,13 +324,24 @@ export default function MatchResultsPanel({
                         <span className="text-[11px] text-neutral-400">
                           {item.inferredSpecs?.mountingLabel}
                         </span>
-                        <Link
-                          to={`/product/${p.id}`}
-                          className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1 transition-colors"
-                        >
-                          <span>Inquire this</span>
-                          <ArrowUpRight className="size-3" />
-                        </Link>
+                        {onInquireProduct ? (
+                          <button
+                            type="button"
+                            onClick={() => onInquireProduct(p, quantity)}
+                            className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <span>Inquire this</span>
+                            <ArrowUpRight className="size-3" />
+                          </button>
+                        ) : (
+                          <Link
+                            to={`/product/${p.id}`}
+                            className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1 transition-colors"
+                          >
+                            <span>Inquire this</span>
+                            <ArrowUpRight className="size-3" />
+                          </Link>
+                        )}
                       </div>
                     </div>
                   )
@@ -395,13 +418,24 @@ export default function MatchResultsPanel({
                     <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       {quantity > 1 ? `Quote for ${quantity} units` : 'Ask at branch'}
                     </span>
-                    <Link
-                      to={`/product/${p.id}`}
-                      className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1"
-                    >
-                      <span>Inquire this</span>
-                      <ArrowUpRight className="size-3" />
-                    </Link>
+                    {onInquireProduct ? (
+                      <button
+                        type="button"
+                        onClick={() => onInquireProduct(p, quantity)}
+                        className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <span>Inquire this</span>
+                        <ArrowUpRight className="size-3" />
+                      </button>
+                    ) : (
+                      <Link
+                        to={`/product/${p.id}`}
+                        className="text-xs font-semibold text-neutral-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400 inline-flex items-center gap-1"
+                      >
+                        <span>Inquire this</span>
+                        <ArrowUpRight className="size-3" />
+                      </Link>
+                    )}
                   </div>
                 </div>
               )

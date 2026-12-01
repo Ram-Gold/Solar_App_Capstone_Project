@@ -65,7 +65,7 @@ export default function TermsOfServiceModal({ isOpen, onClose }) {
                 1. Product Matcher and Sizing Recommendations
               </h3>
               <p className="text-xs text-jds-on-surface-variant leading-relaxed">
-                The Product Matcher is an in-browser recommendation tool that filters catalog items based on your selected criteria (budget, location type, and lighting hours). It runs entirely on your device without storing your survey choices. Lighting duration and brightness estimates are guidelines: actual performance depends on daily sunlight exposure, weather conditions, panel angle, and local shade.
+                The Product Matcher is an in-browser recommendation tool that filters catalog items based on your entered criteria (location, light style, mounting, wattage, quantity, and budget). It runs entirely on your device without storing your entered criteria. Lighting duration and brightness estimates are guidelines: actual performance depends on daily sunlight exposure, weather conditions, panel angle, and local shade.
               </p>
             </div>
 

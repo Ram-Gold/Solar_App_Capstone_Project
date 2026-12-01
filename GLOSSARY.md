@@ -1,6 +1,6 @@
 # JD Solar Platform
 
-Consultative industrial solar equipment catalog, guided system matching, customer warranty tracking, and staff/admin operations platform.
+Consultative industrial solar equipment catalog, direct multi-criteria product matching, customer warranty tracking, and staff/admin operations platform.
 
 ## Language
 
@@ -9,8 +9,8 @@ The public equipment browsing and filtering experience (`/browse`).
 _Avoid_: Storefront, shop, cart
 
 **Product Matcher**:
-The interactive recommendation flow (`/match` and its quick-match modal) supporting both **Guided Assessment** (plain-language site conditions) and **Direct Spec Entry** (wattage, form factor, mounting, quantity, and budget) with an on-demand **Match Breakdown**.
-_Avoid_: Match wizard, configurator, quiz
+The single-screen direct-entry recommendation form (`/match` and its quick-match modal) where users specify location, light style, mounting, wattage, quantity, and budget to rank matching solar lights with an on-demand **Match Breakdown**.
+_Avoid_: Match wizard, Solar Matcher, guided assessment, configurator, quiz
 
 **Match Breakdown**:
 The per-factor compatibility summary (location, light style and mounting, wattage, and budget) explaining how a recommended solar product scored against the user's entered criteria.

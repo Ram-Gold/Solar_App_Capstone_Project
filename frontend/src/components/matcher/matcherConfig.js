@@ -88,6 +88,18 @@ export const MOUNTING_OPTIONS = [
 export const POWER_PRESETS = [100, 150, 200, 300, 400, 500, 600, 800, 1000]
 export const QUANTITY_PRESETS = [1, 5, 10, 20, 50]
 
+export const INITIAL_MATCHER_CRITERIA = {
+  location: 'street',
+  formFactor: 'any',
+  mounting: 'any',
+  powerNeeds: 300,
+  wattageManuallyEdited: false,
+  quantity: 1,
+  budget: '',
+  budgetMode: 'unit',
+  threshold: 0.70,
+}
+
 export const BUDGET_PRESETS = [
   { label: '₱1,500', value: 1500 },
   { label: '₱2,500', value: 2500 },
@@ -138,24 +150,166 @@ export function formatEstimatedTotal(totalPriceInfo) {
   return `₱${totalPriceInfo.min.toLocaleString()}`
 }
 
-export function getBudgetValidationError(value) {
-  if (value === 'any' || value === '' || value === null || value === undefined) {
-    return ''
+export const WATTAGE_BOUNDS = { min: 25, max: 1000 }
+export const QUANTITY_BOUNDS = { min: 1, max: 500 }
+export const BUDGET_UNIT_BOUNDS = { min: 500, max: 50000 }
+export const BUDGET_TOTAL_BOUNDS = { min: 500, max: 5000000 }
+export const BUDGET_BOUNDS = BUDGET_UNIT_BOUNDS
+
+export function getBudgetBounds(budgetMode = 'unit') {
+  return budgetMode === 'total' ? BUDGET_TOTAL_BOUNDS : BUDGET_UNIT_BOUNDS
+}
+
+const VALID_LOCATION_IDS = new Set(LOCATIONS.map((l) => l.id))
+const VALID_FORM_FACTOR_IDS = new Set(FORM_FACTORS.map((f) => f.id))
+const VALID_MOUNTING_IDS = new Set(MOUNTING_OPTIONS.map((m) => m.id))
+const VALID_BUDGET_MODES = new Set(['unit', 'total'])
+
+export function parseStrictWholeNumber(value) {
+  if (typeof value === 'number') {
+    if (Number.isInteger(value) && Number.isSafeInteger(value) && value >= 0) {
+      return { valid: true, value }
+    }
+    return { valid: false }
   }
-  const num = Number(value)
-  if (!isNaN(num) && num <= 0) {
-    return 'Enter an amount above ₱0, or leave blank for Any.'
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!/^\d+$/.test(trimmed)) return { valid: false }
+    const parsed = Number(trimmed)
+    if (!Number.isSafeInteger(parsed)) return { valid: false }
+    return { valid: true, value: parsed }
+  }
+  return { valid: false }
+}
+
+function validateBoundedWholeNumber(value, { bounds, allowEmpty, noun, rangeLabel, emptyError }) {
+  const isEmpty = value === '' || value === null || value === undefined || (allowEmpty && value === 'any')
+  if (isEmpty) return allowEmpty ? '' : emptyError
+
+  const suffix = allowEmpty ? ', or leave blank for Any.' : '.'
+  const parsed = parseStrictWholeNumber(value)
+  if (!parsed.valid) {
+    return `Enter a whole number between ${rangeLabel}${suffix}`
+  }
+  if (parsed.value < bounds.min || parsed.value > bounds.max) {
+    return `Enter ${noun} between ${rangeLabel}${suffix}`
   }
   return ''
 }
 
+export function getBudgetValidationError(value, budgetMode = 'unit') {
+  const bounds = getBudgetBounds(budgetMode)
+  return validateBoundedWholeNumber(value, {
+    bounds,
+    allowEmpty: true,
+    noun: 'an amount',
+    rangeLabel: `₱${bounds.min.toLocaleString()} and ₱${bounds.max.toLocaleString()}`,
+  })
+}
+
 export function getWattageValidationError(value) {
-  if (value === 'any' || value === '' || value === null || value === undefined) {
-    return ''
+  return validateBoundedWholeNumber(value, {
+    bounds: WATTAGE_BOUNDS,
+    allowEmpty: true,
+    noun: 'a wattage',
+    rangeLabel: `${WATTAGE_BOUNDS.min}W and ${WATTAGE_BOUNDS.max.toLocaleString()}W`,
+  })
+}
+
+export function getQuantityValidationError(value) {
+  const rangeLabel = `${QUANTITY_BOUNDS.min} and ${QUANTITY_BOUNDS.max.toLocaleString()} units`
+  return validateBoundedWholeNumber(value, {
+    bounds: QUANTITY_BOUNDS,
+    allowEmpty: false,
+    noun: 'a quantity',
+    rangeLabel,
+    emptyError: `Enter a quantity between ${rangeLabel}.`,
+  })
+}
+
+export function getDropdownValidationErrors(criteria = {}) {
+  const locationError = VALID_LOCATION_IDS.has(criteria.location)
+    ? ''
+    : 'Select a valid location option.'
+  const formFactorError = VALID_FORM_FACTOR_IDS.has(criteria.formFactor || 'any')
+    ? ''
+    : 'Select a valid light style option.'
+  const mountingError = VALID_MOUNTING_IDS.has(criteria.mounting || 'any')
+    ? ''
+    : 'Select a valid mounting option.'
+  const budgetModeError = VALID_BUDGET_MODES.has(criteria.budgetMode || 'unit')
+    ? ''
+    : 'Select a valid budget mode.'
+  return {
+    locationError,
+    formFactorError,
+    mountingError,
+    budgetModeError,
+    hasDropdownError: Boolean(locationError || formFactorError || mountingError || budgetModeError),
   }
-  const num = Number(value)
-  if (!isNaN(num) && num <= 0) {
-    return 'Enter a wattage above 0W, or leave blank for Any.'
+}
+
+export function validateMatcherCriteria(criteria = {}) {
+  const budgetMode = VALID_BUDGET_MODES.has(criteria.budgetMode) ? criteria.budgetMode : 'unit'
+  const wattageError = getWattageValidationError(criteria.powerNeeds)
+  const quantityError = getQuantityValidationError(criteria.quantity)
+  const budgetError = getBudgetValidationError(criteria.budget, budgetMode)
+  const dropdownErrors = getDropdownValidationErrors(criteria)
+  return {
+    wattageError,
+    quantityError,
+    budgetError,
+    dropdownErrors,
+    hasError: Boolean(wattageError || quantityError || budgetError || dropdownErrors.hasDropdownError),
   }
-  return ''
+}
+
+export function sanitizeMatcherCriteria(criteria = {}) {
+  const location = VALID_LOCATION_IDS.has(criteria.location) ? criteria.location : 'street'
+  const formFactor = VALID_FORM_FACTOR_IDS.has(criteria.formFactor) ? criteria.formFactor : 'any'
+  const mounting = VALID_MOUNTING_IDS.has(criteria.mounting) ? criteria.mounting : 'any'
+  const budgetMode = VALID_BUDGET_MODES.has(criteria.budgetMode) ? criteria.budgetMode : 'unit'
+  const budgetBounds = getBudgetBounds(budgetMode)
+
+  const parsedPower = parseStrictWholeNumber(criteria.powerNeeds)
+  const powerNeeds =
+    parsedPower.valid &&
+    parsedPower.value >= WATTAGE_BOUNDS.min &&
+    parsedPower.value <= WATTAGE_BOUNDS.max
+      ? parsedPower.value
+      : 'any'
+
+  const parsedQty = parseStrictWholeNumber(criteria.quantity)
+  const quantity =
+    parsedQty.valid &&
+    parsedQty.value >= QUANTITY_BOUNDS.min &&
+    parsedQty.value <= QUANTITY_BOUNDS.max
+      ? parsedQty.value
+      : 1
+
+  const parsedBudget = parseStrictWholeNumber(criteria.budget)
+  const budget =
+    parsedBudget.valid &&
+    parsedBudget.value >= budgetBounds.min &&
+    parsedBudget.value <= budgetBounds.max
+      ? parsedBudget.value
+      : 'any'
+
+  const rawThreshold = Number(criteria.threshold)
+  const threshold =
+    Number.isFinite(rawThreshold) && rawThreshold > 0 && rawThreshold <= 1
+      ? rawThreshold
+      : INITIAL_MATCHER_CRITERIA.threshold
+
+  return {
+    location,
+    formFactor,
+    mounting,
+    powerNeeds,
+    wattageManuallyEdited: Boolean(criteria.wattageManuallyEdited),
+    quantity,
+    budget,
+    budgetMode,
+    threshold,
+  }
 }
