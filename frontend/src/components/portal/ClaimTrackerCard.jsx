@@ -1,27 +1,23 @@
-import { Info, Check } from 'lucide-react'
-import { formatDate, getClaimStatusMeta } from '../../lib/warrantyUtils'
-
-const LIFECYCLE_STEPS = [
-  { id: 'in_review', label: 'Diagnostic Intake' },
-  { id: 'approved', label: 'Approved for Release' },
-  { id: 'resolved', label: 'Handover Complete' },
-]
-
-function getActiveStepIndex(status) {
-  if (status === 'resolved' || status === 'archived') return 2
-  if (status === 'approved' || status === 'ready_for_release') return 1
-  if (status === 'rejected') return -1
-  return 0
-}
+import { Info, Check, AlertTriangle } from 'lucide-react'
+import {
+  CUSTOMER_CLAIM_STEPS,
+  formatDate,
+  getClaimStatusMeta,
+  getCustomerClaimStepIndex,
+} from '../../lib/warrantyUtils'
 
 /**
- * Warranty claim card featuring a 3-step Baymard-style lifecycle stepper
+ * Warranty claim card featuring a 3-step Baymard-style lifecycle stepper,
+ * explicit declined/cannot-resubmit notice, Fault Evidence thumbnails,
  * and store technician response callout.
  */
 export default function ClaimTrackerCard({ claim }) {
   const statusMeta = getClaimStatusMeta(claim.status)
-  const activeStep = getActiveStepIndex(claim.status)
+  const activeStep = getCustomerClaimStepIndex(claim.status)
   const isRejected = claim.status === 'rejected'
+  const evidenceUrls = Array.isArray(claim.media_urls)
+    ? claim.media_urls.filter((url) => typeof url === 'string' && /^https?:\/\/\S+/i.test(url.trim()))
+    : []
 
   return (
     <article className="p-5 rounded-2xl bg-jds-surface-container-lowest dark:bg-jds-surface border border-jds-outline-variant/50 shadow-xs space-y-4">
@@ -40,12 +36,12 @@ export default function ClaimTrackerCard({ claim }) {
       </div>
 
       {/* 3-Step Lifecycle Progress Indicator */}
-      {!isRejected && (
+      {!isRejected ? (
         <div
           aria-label="Claim progress"
           className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-3 rounded-xl bg-jds-surface border border-jds-outline-variant/35"
         >
-          {LIFECYCLE_STEPS.map((step, idx) => {
+          {CUSTOMER_CLAIM_STEPS.map((step, idx) => {
             const isDone = idx < activeStep || (activeStep === 2 && idx === 2)
             const isCurrent = idx === activeStep && activeStep < 2
             return (
@@ -73,6 +69,19 @@ export default function ClaimTrackerCard({ claim }) {
             )
           })}
         </div>
+      ) : (
+        <div
+          role="status"
+          className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs space-y-1"
+        >
+          <div className="font-bold text-rose-700 dark:text-rose-400 flex items-center gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+            <span>Warranty Claim Declined — Cannot Resubmit</span>
+          </div>
+          <p className="text-jds-on-surface-variant leading-relaxed pl-5">
+            Only one warranty claim is allowed per purchased solar unit, so this claim cannot be resubmitted. Chargeable bench evaluation and repairs remain available at our Quiapo Showroom (Manila) and Cavite Distribution Hub under JD Solar&apos;s Paid Repair Policy.
+          </p>
+        </div>
       )}
 
       <div className="text-xs space-y-1.5">
@@ -87,13 +96,43 @@ export default function ClaimTrackerCard({ claim }) {
         </p>
       </div>
 
-      {claim.staff_notes && (
-        <div className="p-3.5 rounded-xl bg-jds-secondary/10 border border-jds-secondary/20 text-xs space-y-1">
-          <div className="font-bold text-jds-secondary flex items-center gap-1.5">
-            <Info className="w-3.5 h-3.5 shrink-0" />
-            <span>Note from Store Technician</span>
+      {evidenceUrls.length > 0 && (
+        <div className="space-y-2">
+          <div className="text-[11px] font-semibold text-jds-on-surface-variant">
+            Fault Evidence ({evidenceUrls.length} {evidenceUrls.length === 1 ? 'photo' : 'photos'})
           </div>
-          <div className="text-jds-on-surface font-medium pl-5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {evidenceUrls.map((url, idx) => (
+              <a
+                key={`${url}-${idx}`}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block aspect-4/3 rounded-xl overflow-hidden bg-jds-surface-container border border-jds-outline-variant/35 hover:border-jds-primary transition-colors"
+                aria-label={`View Fault Evidence photo ${idx + 1}`}
+              >
+                <img
+                  src={url}
+                  alt={`Fault Evidence ${idx + 1} for ${claim.product_name || 'warranty claim'}`}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {claim.staff_notes && (
+        <div className={`p-3.5 rounded-xl border text-xs space-y-1 ${isRejected
+          ? 'bg-rose-500/5 border-rose-500/20'
+          : 'bg-jds-secondary/10 border-jds-secondary/20'
+          }`}>
+          <div className={`font-bold flex items-center gap-1.5 ${isRejected ? 'text-rose-700 dark:text-rose-400' : 'text-jds-secondary'}`}>
+            <Info className="w-3.5 h-3.5 shrink-0" />
+            <span>{isRejected ? 'Reason for Decline (Store Technician)' : 'Note from Store Technician'}</span>
+          </div>
+          <div className="text-jds-on-surface font-medium pl-5 whitespace-pre-line">
             {claim.staff_notes}
           </div>
         </div>

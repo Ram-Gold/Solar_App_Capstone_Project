@@ -160,6 +160,15 @@ export function getBudgetBounds(budgetMode = 'unit') {
   return budgetMode === 'total' ? BUDGET_TOTAL_BOUNDS : BUDGET_UNIT_BOUNDS
 }
 
+export function getWattageBounds(catalogBounds) {
+  const dbMax = Number(catalogBounds?.maxCatalogWatt ?? catalogBounds?.maxWatt)
+  const max =
+    Number.isInteger(dbMax) && dbMax >= WATTAGE_BOUNDS.min
+      ? dbMax
+      : WATTAGE_BOUNDS.max
+  return { min: WATTAGE_BOUNDS.min, max }
+}
+
 const VALID_LOCATION_IDS = new Set(LOCATIONS.map((l) => l.id))
 const VALID_FORM_FACTOR_IDS = new Set(FORM_FACTORS.map((f) => f.id))
 const VALID_MOUNTING_IDS = new Set(MOUNTING_OPTIONS.map((m) => m.id))
@@ -207,12 +216,13 @@ export function getBudgetValidationError(value, budgetMode = 'unit') {
   })
 }
 
-export function getWattageValidationError(value) {
+export function getWattageValidationError(value, catalogBounds) {
+  const bounds = getWattageBounds(catalogBounds)
   return validateBoundedWholeNumber(value, {
-    bounds: WATTAGE_BOUNDS,
+    bounds,
     allowEmpty: true,
     noun: 'a wattage',
-    rangeLabel: `${WATTAGE_BOUNDS.min}W and ${WATTAGE_BOUNDS.max.toLocaleString()}W`,
+    rangeLabel: `${bounds.min}W and ${bounds.max.toLocaleString()}W`,
   })
 }
 
@@ -249,9 +259,9 @@ export function getDropdownValidationErrors(criteria = {}) {
   }
 }
 
-export function validateMatcherCriteria(criteria = {}) {
+export function validateMatcherCriteria(criteria = {}, catalogBounds) {
   const budgetMode = VALID_BUDGET_MODES.has(criteria.budgetMode) ? criteria.budgetMode : 'unit'
-  const wattageError = getWattageValidationError(criteria.powerNeeds)
+  const wattageError = getWattageValidationError(criteria.powerNeeds, catalogBounds)
   const quantityError = getQuantityValidationError(criteria.quantity)
   const budgetError = getBudgetValidationError(criteria.budget, budgetMode)
   const dropdownErrors = getDropdownValidationErrors(criteria)
@@ -264,18 +274,19 @@ export function validateMatcherCriteria(criteria = {}) {
   }
 }
 
-export function sanitizeMatcherCriteria(criteria = {}) {
+export function sanitizeMatcherCriteria(criteria = {}, catalogBounds) {
   const location = VALID_LOCATION_IDS.has(criteria.location) ? criteria.location : 'street'
   const formFactor = VALID_FORM_FACTOR_IDS.has(criteria.formFactor) ? criteria.formFactor : 'any'
   const mounting = VALID_MOUNTING_IDS.has(criteria.mounting) ? criteria.mounting : 'any'
   const budgetMode = VALID_BUDGET_MODES.has(criteria.budgetMode) ? criteria.budgetMode : 'unit'
   const budgetBounds = getBudgetBounds(budgetMode)
+  const wattageBounds = getWattageBounds(catalogBounds)
 
   const parsedPower = parseStrictWholeNumber(criteria.powerNeeds)
   const powerNeeds =
     parsedPower.valid &&
-    parsedPower.value >= WATTAGE_BOUNDS.min &&
-    parsedPower.value <= WATTAGE_BOUNDS.max
+    parsedPower.value >= wattageBounds.min &&
+    parsedPower.value <= wattageBounds.max
       ? parsedPower.value
       : 'any'
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import {
   ShieldCheck,
@@ -25,7 +25,7 @@ import {
 } from '../lib/customerService'
 import { sanitizeEmail, isValidEmail } from '../lib/sanitize.js'
 import FaultDiagnosticModal from '../components/FaultDiagnosticModal'
-import WarrantyTermsModal from '../components/WarrantyTermsModal'
+import WarrantyTermsModal, { WARRANTY_ACK_STORAGE_PREFIX } from '../components/WarrantyTermsModal'
 import EquipmentCard from '../components/portal/EquipmentCard'
 import ClaimTrackerCard from '../components/portal/ClaimTrackerCard'
 import useModalBehavior from '../hooks/useModalBehavior'
@@ -40,9 +40,11 @@ export default function CustomerPortalPage() {
     const urlToken = searchParams.get('token') || searchParams.get('uuid')
     return urlToken || localStorage.getItem('jd_customer_token') || ''
   })
+  const isSigningOutRef = useRef(false)
 
   // Security guard: If user is not authenticated, redirect to login with forwarded parameters
   useEffect(() => {
+    if (isSigningOutRef.current) return
     if (!authLoading && !user) {
       const forwardToken = searchParams.get('token') || searchParams.get('uuid') || ''
       const confirmParam = searchParams.get('confirm_email') || ''
@@ -56,6 +58,7 @@ export default function CustomerPortalPage() {
 
   // Prevent cross-customer session hijacking: If logged in as customer A but viewing token B
   useEffect(() => {
+    if (isSigningOutRef.current) return
     if (!authLoading && user && role === 'customer') {
       const urlToken = searchParams.get('token') || searchParams.get('uuid')
       const activeCustomerToken =
@@ -116,9 +119,19 @@ export default function CustomerPortalPage() {
     },
   })
 
-  // Warranty Terms & Policy Modal States
-  const [isWarrantyModalOpen, setIsWarrantyModalOpen] = useState(false)
-  const [isFirstTimeWarranty, setIsFirstTimeWarranty] = useState(false)
+  // Warranty Terms & Paid Repair Policy Modal States
+  const [isReviewWarrantyModalOpen, setIsReviewWarrantyModalOpen] = useState(false)
+  const [warrantyAckVersion, setWarrantyAckVersion] = useState(0)
+  const isStaffOrAdmin = role === 'admin' || role === 'staff'
+  const needsFirstTimeWarrantyAck = Boolean(
+    !authLoading &&
+    portalData &&
+    token &&
+    !isStaffOrAdmin &&
+    warrantyAckVersion >= 0 &&
+    localStorage.getItem(`${WARRANTY_ACK_STORAGE_PREFIX}${token}`) !== 'true'
+  )
+  const isWarrantyModalOpen = needsFirstTimeWarrantyAck || isReviewWarrantyModalOpen
 
   const loadData = async (activeToken, { silent = false } = {}) => {
     if (!activeToken) {
@@ -155,14 +168,6 @@ export default function CustomerPortalPage() {
       if (fetchErr) throw fetchErr
       if (!data) throw new Error('Customer account not found.')
       setPortalData(data)
-
-      // First-time warranty terms acknowledgment check
-      const ackKey = `jd_warranty_ack_${activeToken}`
-      const hasAcknowledged = localStorage.getItem(ackKey) === 'true'
-      if (!hasAcknowledged) {
-        setIsFirstTimeWarranty(true)
-        setIsWarrantyModalOpen(true)
-      }
 
       // Fetch password & auth status
       const authInfo = await getCustomerAuthStatus(activeToken)
@@ -208,15 +213,33 @@ export default function CustomerPortalPage() {
 
   const handleAcknowledgeWarranty = () => {
     if (token) {
-      localStorage.setItem(`jd_warranty_ack_${token}`, 'true')
+      localStorage.setItem(`${WARRANTY_ACK_STORAGE_PREFIX}${token}`, 'true')
     }
-    setIsFirstTimeWarranty(false)
-    setIsWarrantyModalOpen(false)
+    setIsReviewWarrantyModalOpen(false)
+    setWarrantyAckVersion((v) => v + 1)
+  }
+
+  const handleDeclineWarranty = async () => {
+    isSigningOutRef.current = true
+    setIsReviewWarrantyModalOpen(false)
+    navigate('/', { replace: true })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    try {
+      if (setCustomerSession) {
+        setCustomerSession(null)
+      }
+      if (signOut) {
+        await signOut()
+      }
+    } catch (err) {
+      console.warn('Sign out on warranty policy decline warning:', err)
+    } finally {
+      localStorage.removeItem('jd_customer_token')
+    }
   }
 
   const handleOpenWarrantyTerms = () => {
-    setIsFirstTimeWarranty(false)
-    setIsWarrantyModalOpen(true)
+    setIsReviewWarrantyModalOpen(true)
   }
 
   useEffect(() => {
@@ -256,13 +279,15 @@ export default function CustomerPortalPage() {
         token,
         email: authStatus.email || portalData?.customer?.email
       })
+      isSigningOutRef.current = true
+      navigate('/', { replace: true })
+      await new Promise((resolve) => setTimeout(resolve, 0))
       if (setCustomerSession) {
         setCustomerSession(null)
       }
       if (signOut) {
         await signOut()
       }
-      navigate('/')
     } catch (err) {
       console.error('Failed to delete customer account:', err)
       setDeleteError(err.message || 'Failed to delete your account. Please try again.')
@@ -993,12 +1018,13 @@ export default function CustomerPortalPage() {
         </div>
       )}
 
-      {/* 2-Year Warranty Terms & Disqualification Notice Modal */}
+      {/* Warranty Terms & Paid Repair Policy Modal */}
       <WarrantyTermsModal
         isOpen={isWarrantyModalOpen}
-        onClose={() => setIsWarrantyModalOpen(false)}
+        onClose={() => setIsReviewWarrantyModalOpen(false)}
         onAcknowledge={handleAcknowledgeWarranty}
-        isFirstTime={isFirstTimeWarranty}
+        onDecline={handleDeclineWarranty}
+        isFirstTime={needsFirstTimeWarrantyAck}
         customerName={portalData?.customer?.name || ''}
       />
     </div>

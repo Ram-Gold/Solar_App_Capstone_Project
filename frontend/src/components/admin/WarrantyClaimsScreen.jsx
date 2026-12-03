@@ -43,6 +43,7 @@ import {
 } from '../../lib/customerService'
 import {
   CLAIM_STATUSES,
+  DECLINE_REASON_PRESETS,
   formatDate,
   getClaimStatusMeta,
   isWarrantyActive,
@@ -50,6 +51,8 @@ import {
   normalizeClaimStatus,
   isCompletedClaimStage,
   isClaimTransitionAllowed,
+  requiresDeclineReason,
+  validateClaimTransitionUpdate,
   appendAdminOverrideNote,
 } from '../../lib/warrantyUtils'
 import useModalBehavior from '../../hooks/useModalBehavior'
@@ -230,6 +233,7 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
   const [claimDrawerTab, setClaimDrawerTab] = useState('triage') // 'dossier' | 'triage'
   const [modalStatus, setModalStatus] = useState('')
   const [modalNotes, setModalNotes] = useState('')
+  const [modalNotesError, setModalNotesError] = useState('')
   const [modalSaving, setModalSaving] = useState(false)
   const [modalSuccessMsg, setModalSuccessMsg] = useState('')
   const [selectedMedia, setSelectedMedia] = useState(null)
@@ -273,6 +277,8 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
   const [savingStagedClaims, setSavingStagedClaims] = useState(false)
   const [overridePrompt, setOverridePrompt] = useState(null) // { claim, baseStatus, targetStatus }
   const [overrideReason, setOverrideReason] = useState('')
+  const [declinePrompt, setDeclinePrompt] = useState(null) // { claim, baseStatus, targetStatus }
+  const [declineReason, setDeclineReason] = useState('')
   const [drawerOverrideReason, setDrawerOverrideReason] = useState('')
   const { showToast } = useToast()
 
@@ -302,6 +308,7 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
       const rawStatus = activeModalClaim.status || 'in_review'
       setModalStatus(rawStatus === 'pending' ? 'in_review' : rawStatus)
       setModalNotes(activeModalClaim.staff_notes || '')
+      setModalNotesError('')
       setDrawerOverrideReason('')
       setModalSuccessMsg('')
       setCopiedPhone(false)
@@ -314,33 +321,40 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
 
   const handleSaveModalChanges = async () => {
     if (!activeModalClaim) return
+    setModalNotesError('')
     const baseStatus = normalizeClaimStatus(activeModalClaim.status)
-    const transition = isClaimTransitionAllowed({
+    const validation = validateClaimTransitionUpdate({
       fromStatus: baseStatus,
       toStatus: modalStatus,
       isAdmin,
+      staffNotes: modalNotes,
+      overrideReason: drawerOverrideReason,
     })
 
-    if (modalStatus !== baseStatus && !transition.allowed) {
-      showToast('Transition Locked', 'Warranty claims can only move forward.', 'warning')
-      return
-    }
-    if (transition.requiresOverride && !drawerOverrideReason.trim()) {
-      showToast('Override Reason Required', 'Enter a reason before reversing a completed or closed stage.', 'warning')
+    if (!validation.valid) {
+      if (validation.code === 'TRANSITION_LOCKED') {
+        showToast('Transition Locked', validation.message, 'warning')
+      } else if (validation.code === 'OVERRIDE_REASON_REQUIRED') {
+        showToast('Override Reason Required', validation.message, 'warning')
+      } else if (validation.code === 'DECLINE_REASON_REQUIRED') {
+        setModalNotesError(validation.message)
+        showToast('Rejection Reason Required', validation.message, 'warning')
+      }
       return
     }
 
-    const finalNotes = transition.requiresOverride
+    const finalNotes = validation.requiresOverride
       ? appendAdminOverrideNote(modalNotes, {
           fromStatus: baseStatus,
           toStatus: modalStatus,
           reason: drawerOverrideReason,
         })
-      : modalNotes
+      : modalNotes.trim()
 
     try {
       setModalSaving(true)
-      await updateClaimStatus(activeModalClaim.id, modalStatus, finalNotes)
+      const { error } = await updateClaimStatus(activeModalClaim.id, modalStatus, finalNotes)
+      if (error) throw error
 
       // Update local state
       setClaims((prev) =>
@@ -501,6 +515,12 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
       return
     }
 
+    if (requiresDeclineReason(targetStatus)) {
+      setDeclinePrompt({ claim, baseStatus, targetStatus })
+      setDeclineReason(claim.staff_notes || '')
+      return
+    }
+
     setPendingClaimChanges((prev) => ({
       ...prev,
       [claimId]: {
@@ -508,8 +528,26 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
         baseStatus,
         targetStatus,
         overrideReason: null,
+        declineReason: null,
       },
     }))
+  }
+
+  const handleConfirmDecline = () => {
+    if (!declinePrompt || !declineReason.trim()) return
+    const { claim, baseStatus, targetStatus } = declinePrompt
+    setPendingClaimChanges((prev) => ({
+      ...prev,
+      [claim.id]: {
+        claim,
+        baseStatus,
+        targetStatus,
+        overrideReason: null,
+        declineReason: declineReason.trim(),
+      },
+    }))
+    setDeclinePrompt(null)
+    setDeclineReason('')
   }
 
   const handleConfirmAdminOverride = () => {
@@ -522,6 +560,7 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
         baseStatus,
         targetStatus,
         overrideReason: overrideReason.trim(),
+        declineReason: null,
       },
     }))
     setOverridePrompt(null)
@@ -547,7 +586,9 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
               toStatus: entry.targetStatus,
               reason: entry.overrideReason,
             })
-          : entry.claim.staff_notes || ''
+          : entry.declineReason
+            ? entry.declineReason
+            : entry.claim.staff_notes || ''
 
         const { error } = await updateClaimStatus(
           entry.claim.id,
@@ -865,8 +906,9 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
                             <select
                               aria-label={`Claim ${claim.id.slice(0, 8)} status`}
                               value={claim.status === 'pending' ? 'in_review' : (claim.status || 'in_review')}
+                              disabled={!isAdmin && ['resolved', 'rejected'].includes(normalizeClaimStatus(claim.status))}
                               onChange={(e) => handleDropClaim(claim.id, e.target.value)}
-                              className={`rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer focus:outline-none ${statusMeta?.color || 'bg-jds-surface border-jds-outline-variant/40 text-jds-on-surface'}`}
+                              className={`rounded-lg border px-2.5 py-1 text-xs font-bold cursor-pointer focus:outline-none disabled:opacity-75 disabled:cursor-not-allowed ${statusMeta?.color || 'bg-jds-surface border-jds-outline-variant/40 text-jds-on-surface'}`}
                             >
                               {KANBAN_COLUMNS.map((opt) => {
                                 const current = normalizeClaimStatus(claim.status)
@@ -999,8 +1041,9 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
                     <select
                       aria-label={`Move claim ${claim.id.slice(0, 8)} status`}
                       value={claim.status === 'pending' ? 'in_review' : (claim.status || 'in_review')}
+                      disabled={!isAdmin && ['resolved', 'rejected'].includes(normalizeClaimStatus(claim.status))}
                       onChange={(e) => handleDropClaim(claim.id, e.target.value)}
-                      className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer ${getClaimStatusMeta(claim.status).color || 'border-jds-outline-variant bg-jds-surface text-jds-on-surface'}`}
+                      className={`flex-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed ${getClaimStatusMeta(claim.status).color || 'border-jds-outline-variant bg-jds-surface text-jds-on-surface'}`}
                     >
                       {KANBAN_COLUMNS.map((opt) => {
                         const current = normalizeClaimStatus(claim.status)
@@ -1485,6 +1528,11 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
                   <span>{getClaimStatusMeta(entry.baseStatus).label}</span>{' -> '}
                   <strong className="text-jds-primary">{getClaimStatusMeta(entry.targetStatus).label}</strong>
                 </div>
+                {entry.declineReason && (
+                  <div className="text-[11px] text-rose-700 dark:text-rose-400">
+                    Reason: {entry.declineReason}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -1563,6 +1611,72 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
             >
               <Check className="w-3.5 h-3.5" />
               Stage Reversal
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(declinePrompt)} onOpenChange={(open) => !open && setDeclinePrompt(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <XCircle className="w-4 h-4 text-rose-500 shrink-0" />
+              Decline Warranty Claim
+            </DialogTitle>
+            <DialogDescription>
+              A written rejection reason is required before moving{' '}
+              <span className="font-mono font-semibold text-jds-on-surface">
+                {declinePrompt ? `CLAIM-${declinePrompt.claim.id.slice(0, 8).toUpperCase()}` : ''}
+              </span>{' '}
+              to <strong>Declined</strong>. The customer will see this reason on their portal and cannot resubmit another warranty claim for this unit.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 py-1">
+            <label htmlFor="claim-decline-reason" className="text-xs font-bold text-jds-on-surface-variant block">
+              Rejection Reason (Required · Visible to Customer)
+            </label>
+            <textarea
+              id="claim-decline-reason"
+              rows={3}
+              value={declineReason}
+              onChange={(e) => setDeclineReason(e.target.value)}
+              placeholder="e.g., Physical drop damage outside warranty terms. Paid branch repair is available under our Paid Repair Policy."
+              className="w-full rounded-lg border border-jds-outline-variant/50 bg-jds-surface-container-low p-2.5 text-xs text-jds-on-surface outline-none focus:border-jds-primary"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {DECLINE_REASON_PRESETS.map((preset, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setDeclineReason(preset)}
+                  className="px-2.5 py-1 rounded-full bg-jds-surface-container text-[11px] font-medium text-jds-on-surface-variant hover:text-jds-primary hover:bg-jds-primary/10 cursor-pointer"
+                >
+                  {preset.slice(0, 36)}...
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDeclinePrompt(null)
+                setDeclineReason('')
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!declineReason.trim()}
+              onClick={handleConfirmDecline}
+              className="gap-1.5 bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              <XCircle className="w-3.5 h-3.5" />
+              Stage Decline
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1776,7 +1890,10 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
                   <select
                     id="claim-target-stage"
                     value={modalStatus === 'pending' ? 'in_review' : modalStatus}
-                    onChange={(e) => setModalStatus(e.target.value)}
+                    onChange={(e) => {
+                      setModalStatus(e.target.value)
+                      setModalNotesError('')
+                    }}
                     className="w-full h-10 bg-jds-surface-container-low border border-jds-outline-variant/40 rounded-lg px-3 text-xs font-semibold text-jds-on-surface outline-none focus:border-jds-primary cursor-pointer"
                   >
                     {KANBAN_COLUMNS.map((col) => {
@@ -1830,28 +1947,59 @@ export default function WarrantyClaimsScreen({ initialSearch = '' }) {
                   <div className="flex items-center justify-between">
                     <label htmlFor="claim-tech-notes" className="text-xs font-bold text-jds-on-surface-variant">
                       Technician Notes
+                      {requiresDeclineReason(modalStatus) && (
+                        <span className="ml-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          (Required for Declined)
+                        </span>
+                      )}
                     </label>
                     <span className="text-[11px] text-jds-on-surface-variant">Visible to customer</span>
                   </div>
                   <textarea
                     id="claim-tech-notes"
                     rows={3}
-                    placeholder="e.g. Unit inspected at counter. Battery fault confirmed; replacement authorized."
+                    aria-invalid={Boolean(modalNotesError)}
+                    aria-describedby={modalNotesError ? 'claim-tech-notes-error' : undefined}
+                    placeholder={
+                      requiresDeclineReason(modalStatus)
+                        ? 'Enter the rejection reason (e.g., Physical fracture outside warranty terms. Paid branch repair is available under our Paid Repair Policy.)'
+                        : 'e.g. Unit inspected at counter. Battery fault confirmed; replacement authorized.'
+                    }
                     value={modalNotes}
-                    onChange={(e) => setModalNotes(e.target.value)}
-                    className="w-full bg-jds-surface-container-low border border-jds-outline-variant/40 rounded-lg p-3 text-xs text-jds-on-surface outline-none focus:border-jds-primary leading-relaxed"
+                    onChange={(e) => {
+                      setModalNotes(e.target.value)
+                      if (modalNotesError && e.target.value.trim()) {
+                        setModalNotesError('')
+                      }
+                    }}
+                    className={`w-full bg-jds-surface-container-low border rounded-lg p-3 text-xs text-jds-on-surface outline-none leading-relaxed ${modalNotesError
+                      ? 'border-rose-500 focus:border-rose-500 bg-rose-500/5'
+                      : 'border-jds-outline-variant/40 focus:border-jds-primary'
+                      }`}
                   />
+                  {modalNotesError && (
+                    <p
+                      id="claim-tech-notes-error"
+                      role="alert"
+                      className="text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      {modalNotesError}
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-1.5 pt-1">
                     {[
                       'Approved: Bring solar unit to counter for direct swap.',
                       'Inspection: Unit passed test. Please verify cable connection.',
                       'Claim approved: Replacement module ready for pickup.',
-                      'Declined: Physical fracture outside warranty terms.',
+                      ...DECLINE_REASON_PRESETS,
                     ].map((preset, pIdx) => (
                       <button
                         key={pIdx}
                         type="button"
-                        onClick={() => setModalNotes(preset)}
+                        onClick={() => {
+                          setModalNotes(preset)
+                          setModalNotesError('')
+                        }}
                         className="px-2.5 py-1 rounded-full bg-jds-surface-container text-[11px] font-medium text-jds-on-surface-variant hover:text-jds-primary hover:bg-jds-primary/10 cursor-pointer"
                       >
                         {preset.slice(0, 32)}...

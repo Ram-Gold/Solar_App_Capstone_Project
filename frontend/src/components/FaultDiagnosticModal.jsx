@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   X,
   ShieldCheck,
@@ -21,7 +21,13 @@ import {
   Activity,
   Layers,
 } from 'lucide-react'
-import { uploadEvidenceFile, submitWarrantyClaim } from '../lib/customerService'
+import {
+  uploadEvidenceFile,
+  submitWarrantyClaim,
+  FAULT_EVIDENCE_ACCEPT,
+  MAX_FAULT_EVIDENCE_FILES,
+  validateFaultEvidenceFile,
+} from '../lib/customerService'
 import { sanitizeText } from '../lib/sanitize.js'
 import useModalBehavior from '../hooks/useModalBehavior'
 import AnimatedConfirmation from './ui/AnimatedConfirmation'
@@ -255,9 +261,31 @@ export default function FaultDiagnosticModal({
   const [isUploading, setIsUploading] = useState(false)
   const [claimError, setClaimError] = useState('')
   const [descriptionError, setDescriptionError] = useState('')
+  const [mediaError, setMediaError] = useState('')
   const [isSuccess, setIsSuccess] = useState(false)
   const [submittedClaimId, setSubmittedClaimId] = useState(null)
   const [isConfirmedTransition, setIsConfirmedTransition] = useState(false)
+  const previewUrlsRef = useRef(new Set())
+
+  const revokePreviewUrl = (url) => {
+    if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(url)
+      previewUrlsRef.current.delete(url)
+    }
+  }
+
+  const revokeAllPreviewUrls = () => {
+    if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    }
+    previewUrlsRef.current.clear()
+  }
+
+  useEffect(() => {
+    return () => {
+      revokeAllPreviewUrls()
+    }
+  }, [])
 
   const handleClose = () => {
     if (isWarrantyPolicyOpen) {
@@ -274,9 +302,11 @@ export default function FaultDiagnosticModal({
     setSubmittedClaimId(null)
     setIsConfirmedTransition(false)
     setDescription('')
+    revokeAllPreviewUrls()
     setFiles([])
     setClaimError('')
     setDescriptionError('')
+    setMediaError('')
     handleReset()
     onClose()
   }
@@ -543,47 +573,83 @@ ${selectedSymptomsText}Customer requested technician bench evaluation.`
     setActiveTab('claim')
   }
 
-  // File upload handlers for claim form
+  const formatFileSize = (bytes) => {
+    if (typeof bytes !== 'number' || Number.isNaN(bytes) || bytes < 0) return ''
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+
+  // File upload handlers for claim form (photos-only Fault Evidence)
   const handleFileChange = (e) => {
-    setClaimError('')
     const selected = Array.from(e.target.files || [])
-    const oversized = selected.find((f) => f.size > 15 * 1024 * 1024)
-    if (oversized) {
-      setClaimError(`File "${oversized.name}" exceeds the 15MB limit.`)
+    e.target.value = ''
+    if (selected.length === 0) return
+
+    setClaimError('')
+    setMediaError('')
+
+    for (const file of selected) {
+      const fileError = validateFaultEvidenceFile(file)
+      if (fileError) {
+        setMediaError(fileError)
+        return
+      }
+    }
+
+    if (files.length + selected.length > MAX_FAULT_EVIDENCE_FILES) {
+      setMediaError(`Maximum ${MAX_FAULT_EVIDENCE_FILES} Fault Evidence photos allowed.`)
       return
     }
-    if (files.length + selected.length > 4) {
-      setClaimError('Maximum 4 media files allowed.')
-      return
-    }
-    setFiles((prev) => [...prev, ...selected])
+
+    const nextEntries = selected.map((file) => {
+      const previewUrl =
+        typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+          ? URL.createObjectURL(file)
+          : ''
+      if (previewUrl) previewUrlsRef.current.add(previewUrl)
+      return { file, previewUrl }
+    })
+
+    setFiles((prev) => [...prev, ...nextEntries])
   }
 
   const handleRemoveFile = (index) => {
     setClaimError('')
-    setFiles((prev) => prev.filter((_, i) => i !== index))
+    setMediaError('')
+    setFiles((prev) => {
+      const target = prev[index]
+      if (target?.previewUrl) revokePreviewUrl(target.previewUrl)
+      return prev.filter((_, i) => i !== index)
+    })
   }
 
   const handleSubmitClaim = async (e) => {
     e.preventDefault()
     setClaimError('')
     setDescriptionError('')
+    setMediaError('')
 
     if (isClaimBlocked) {
       setClaimError('A warranty claim has already been filed for this purchased product.')
       return
     }
 
+    let hasValidationError = false
     if (!description.trim()) {
       setDescriptionError('Please provide a brief description of the fault.')
-      return
+      hasValidationError = true
     }
+    if (files.length === 0) {
+      setMediaError('Please attach at least one Fault Evidence photo before submitting.')
+      hasValidationError = true
+    }
+    if (hasValidationError) return
 
     try {
       setIsUploading(true)
       const uploadedUrls = []
-      for (const file of files) {
-        const url = await uploadEvidenceFile(file)
+      for (const entry of files) {
+        const url = await uploadEvidenceFile(entry.file)
         uploadedUrls.push(url)
       }
 
@@ -1406,51 +1472,93 @@ ${selectedSymptomsText}Customer requested technician bench evaluation.`
                   )}
                 </div>
 
-                {/* Step 3: Photos / Video Proof */}
+                {/* Step 3: Required Fault Evidence Photos */}
                 <div className="space-y-2">
-                  <label className="text-xs font-semibold text-jds-on-surface flex items-center justify-between">
-                    <span>3. Attach Photos / Video Evidence (Optional)</span>
+                  <label
+                    htmlFor="claim-evidence-input"
+                    className="text-xs font-semibold text-jds-on-surface flex items-center justify-between gap-2"
+                  >
+                    <span>
+                      3. Attach Fault Evidence Photos <span className="text-rose-500">*</span>
+                    </span>
                     <span className="text-[10px] text-jds-on-surface-variant">
-                      Max 4 files, 15MB each
+                      Required · 1–4 photos (JPG, PNG, WebP, max 10MB)
                     </span>
                   </label>
 
-                  <div className="border border-dashed border-jds-outline-variant/60 rounded-xl p-4 text-center hover:bg-jds-surface-container/20 transition-colors relative">
+                  <div
+                    className={`border border-dashed rounded-xl p-4 text-center transition-colors relative ${
+                      mediaError
+                        ? 'border-rose-500 bg-rose-500/5'
+                        : 'border-jds-outline-variant/60 hover:bg-jds-surface-container/20'
+                    }`}
+                  >
                     <input
+                      id="claim-evidence-input"
                       type="file"
-                      aria-label="Evidence attachments"
+                      aria-label="Fault Evidence photos"
+                      aria-required="true"
+                      aria-invalid={mediaError ? 'true' : undefined}
+                      aria-describedby={mediaError ? 'claim-evidence-error' : undefined}
                       multiple
-                      accept="image/*,video/mp4,video/quicktime"
+                      accept={FAULT_EVIDENCE_ACCEPT}
                       onChange={handleFileChange}
-                      disabled={files.length >= 4}
+                      disabled={files.length >= MAX_FAULT_EVIDENCE_FILES}
                       className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
                     />
-                    <UploadCloud className="w-6 h-6 text-jds-primary mx-auto mb-1" />
+                    <UploadCloud className={`w-6 h-6 mx-auto mb-1 ${mediaError ? 'text-rose-500' : 'text-jds-primary'}`} />
                     <div className="text-xs font-medium text-jds-on-surface">
-                      Click to upload photos of indicator LED, panel surface, or lens
+                      Click to upload Fault Evidence photos of indicator LED, panel surface, or lens
                     </div>
                     <div className="text-[10px] text-jds-on-surface-variant mt-0.5">
-                      Visual evidence accelerates bench inspection at Quiapo & Cavite.
+                      Required for bench inspection at Quiapo & Cavite ({files.length}/{MAX_FAULT_EVIDENCE_FILES} attached).
                     </div>
                   </div>
 
+                  {mediaError && (
+                    <p
+                      id="claim-evidence-error"
+                      role="alert"
+                      className="text-[11px] font-medium text-rose-600 dark:text-rose-400"
+                    >
+                      {mediaError}
+                    </p>
+                  )}
+
                   {files.length > 0 && (
-                    <div className="space-y-1.5 pt-1">
-                      {files.map((file, idx) => (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      {files.map((entry, idx) => (
                         <div
-                          key={idx}
-                          className="flex items-center justify-between p-2 rounded-lg bg-jds-surface-container/40 border border-jds-outline-variant/30 text-xs"
+                          key={`${entry.file.name}-${idx}`}
+                          className="rounded-xl overflow-hidden bg-jds-surface-container/40 border border-jds-outline-variant/30 flex flex-col"
                         >
-                          <span className="truncate max-w-[280px] text-jds-on-surface font-mono">
-                            {file.name}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveFile(idx)}
-                            className="text-rose-500 hover:text-rose-600 p-1 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {entry.previewUrl && (
+                            <div className="aspect-4/3 bg-jds-surface-container overflow-hidden">
+                              <img
+                                src={entry.previewUrl}
+                                alt={`Fault Evidence preview: ${entry.file.name}`}
+                                className="w-full h-full object-cover"
+                              />
+                            </div>
+                          )}
+                          <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-xs">
+                            <div className="min-w-0">
+                              <p className="truncate text-jds-on-surface font-mono text-[11px]">
+                                {entry.file.name}
+                              </p>
+                              <p className="text-[10px] text-jds-on-surface-variant tabular-nums">
+                                {formatFileSize(entry.file.size)}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveFile(idx)}
+                              aria-label={`Remove ${entry.file.name}`}
+                              className="text-rose-500 hover:text-rose-600 p-1 shrink-0 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1527,17 +1635,17 @@ ${selectedSymptomsText}Customer requested technician bench evaluation.`
 
               <div className="p-3.5 rounded-xl bg-jds-surface-container/60 border border-jds-outline-variant/30 space-y-2">
                 <span className="font-bold text-jds-on-surface block text-[11px] uppercase tracking-wider">
-                  Store Warranty and Disqualification Policy Notice
+                  Warranty &amp; Paid Repair Policy Notice
                 </span>
                 <p className="text-[11px] text-jds-on-surface-variant leading-relaxed">
-                  Under official JD Solar policy, damage caused by customer carelessness, cracked glass, unsealed cable entries, or unauthorized component tampering disqualifies units from free replacement. If something breaks during manual handling, you already know that repairs become chargeable under store policy.
+                  Under official JD Solar policy, damage caused by customer carelessness, cracked glass, unsealed cable entries, or unauthorized component tampering disqualifies units from free replacement. Damage resulting from manual handling or improper installation is serviced under JD Solar&apos;s Paid Repair Policy.
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsWarrantyPolicyOpen(true)}
                   className="text-[11px] font-semibold text-jds-primary hover:underline flex items-center gap-1 cursor-pointer pt-1"
                 >
-                  <span>Read 2-Year Warranty and Disqualification Policy</span>
+                  <span>Read Warranty Terms &amp; Paid Repair Policy</span>
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
               </div>

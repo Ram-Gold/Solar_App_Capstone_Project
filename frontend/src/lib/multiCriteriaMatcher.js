@@ -269,7 +269,10 @@ export function getCatalogBounds(products = []) {
   let minPrice = 1000
   let maxPrice = 5000
 
-  const validWatts = catalog
+  const solarCatalog = catalog.filter(isSolarCandidate)
+  const wattageSource = solarCatalog.length > 0 ? solarCatalog : catalog
+
+  const validWatts = wattageSource
     .map((p) => Number(p?.watt))
     .filter((w) => !isNaN(w) && w > 0)
 
@@ -318,6 +321,7 @@ export function getCatalogBounds(products = []) {
   return {
     minWatt: alignedMinWatt,
     maxWatt: alignedMaxWatt,
+    maxCatalogWatt: validWatts.length > 0 ? maxWatt : 1000,
     minPrice: cleanMinPrice,
     maxPrice: cleanMaxPrice,
     lowestCatalogPrice: validPrices.length > 0 ? minPrice : cleanMinPrice,

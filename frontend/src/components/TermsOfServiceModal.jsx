@@ -130,7 +130,10 @@ export default function TermsOfServiceModal({ isOpen, onClose }) {
                 Registered off-grid solar products include a standard 24-month (2-year) warranty with a 1-time unit replacement entitlement for verified factory defects (such as internal controller failures, battery malfunctions, or solar cell defects).
               </p>
               <p className="text-xs text-jds-on-surface-variant leading-relaxed mt-1">
-                Warranty replacement does not cover damage caused by human error or improper installation, including dropped units, shattered solar glass, water ingress from unsealed cable entries, or unauthorized tampering. Disqualified units remain eligible for bench diagnosis and replacement parts at cost at our Quiapo showroom.
+                Warranty replacement does not cover damage caused by human error or improper installation, including dropped units, shattered solar glass, water ingress from unsealed cable entries, or unauthorized tampering. Disqualified units remain eligible for chargeable bench evaluation, labor, and replacement parts at our Quiapo Showroom (Manila) and Cavite Distribution Hub under JD Solar&apos;s Paid Repair Policy.
+              </p>
+              <p className="text-xs text-jds-on-surface-variant leading-relaxed mt-1">
+                Broken, physically damaged, or defective solar panels must still be submitted through the Customer Portal&apos;s troubleshooting workflow so our staff and administrators are formally informed and can log the unit for warranty or Paid Repair Policy evaluation.
               </p>
             </div>
 

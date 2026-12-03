@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JD Solar – DFD Level 0 (Aligned with System &amp; Claim Rejection Flows)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&display=swap">
+<style>
+:root{--bg:#f4f4f2;--fg:#1c1c1c;--bar:#fff;--bd:#d8d8d4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#eee;--bar:#232427;--bd:#3a3b3f}}
+:root[data-theme="dark"]{--bg:#17181a;--fg:#eee;--bar:#232427;--bd:#3a3b3f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+.bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;background:var(--bar);border-bottom:1px solid var(--bd);position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.bar label{display:flex;gap:6px;align-items:center}
+.bar button,.bar select{font:inherit;padding:5px 10px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg);cursor:pointer}
+.hint{opacity:.7;margin-left:auto}
+.wrap{padding:16px;overflow:auto}
+.card{background:#fff;border:1px solid var(--bd);border-radius:10px;touch-action:none}
+svg{display:block;width:100%;height:auto;user-select:none}
+svg text{font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}
+.node{cursor:grab}.node:active{cursor:grabbing}
+.lbl{cursor:move;font-size:19px;font-weight:500;fill:#222}.lg{cursor:move}.lg.on rect{stroke:#1f3a93;stroke-width:3}polyline.edge.on{stroke:#1f3a93;stroke-width:3.6}svg.hl .edge{opacity:.15}svg.hl .edge.on{opacity:1}
+.hm{stroke:transparent;stroke-width:18;fill:none}.hm:hover{stroke:rgba(31,58,147,.25)}
+.hd{fill:#fff;stroke:#1f3a93;stroke-width:2.5;cursor:grab}
+.noh .hd,.noh .rz{display:none}.rz{fill:#1f3a93;stroke:#fff;stroke-width:2}
+#ed{position:fixed;display:none;z-index:9;font:16px system-ui;padding:4px 6px;border:2px solid #1f3a93;border-radius:4px;background:#fff;color:#111}
+</style></head>
+<body>
+<div class="bar">
+  <label><input type="checkbox" id="sg" checked> Snap to grid</label>
+  <label>Grid <select id="gs"><option>10</option><option selected>20</option><option>40</option></select></label>
+  <label><input type="checkbox" id="sa" checked> Align boxes</label>
+  <label><input type="checkbox" id="shg" checked> Grid</label>
+  <label><input type="checkbox" id="shh" checked> Handles (arrows &amp; resize)</label>
+  <label>Zoom <input type="range" id="zm" min="40" max="120" value="65"></label>
+  <button id="rs">Reset</button>
+  <button id="png" title="Save the whole diagram as a PNG image">Save as PNG</button>
+  <span class="hint">Hover an arrow to highlight it · drag boxes, lines, dots or labels · double-click text to edit</span>
+</div>
+<div class="wrap"><div class="card" id="card"><svg id="c" viewBox="0 0 2720 1260"></svg></div></div>
+<input id="ed">
+<script>
+const W=2720,H=1260,svg=document.getElementById('c'),ed=document.getElementById('ed');
+const STORAGE_KEY='jdsolar-dfd-claims4';
+const P=(id,n,x,y,tx,w=320,h=170)=>({id,t:'p',n,x,y,w,h,tx});
+const S=(id,n,x,y,tx)=>({id,t:'s',n,x,y,w:310,h:84,tx});
+const Ent=(id,x,y,tx)=>({id,t:'e',x,y,w:190,h:110,tx});
+
+const initN=()=>[
+ Ent('cust',40,600,'Customer'),
+ Ent('adm',2460,220,'Admin'),
+ Ent('stf',2460,820,'Staff'),
+ P('p1','1.0',600,100,'Product Matching & Rule-Based Inquiry'),
+ P('p2','2.0',600,520,'Online-to-Offline Request Processing'),
+ P('p3','3.0',600,940,'Customer Portal & Fault Diagnostics'),
+ P('p4','4.0',1960,360,'Admin & Staff Management',320,480),
+ S('d1','D1',1210,140,'Products & Categories'),
+ S('d2','D2',1210,360,'Quote Tickets & Orders'),
+ S('d3','D3',1210,580,'Customers'),
+ S('d4','D4',1210,780,'Customer Purchases'),
+ S('d5','D5',1210,980,'Warranty Claims'),
+ S('d6','D6',1965,140,'Admin & Staff Accounts')
+];
+
+// [from,to,label,bidirectional, fracA, fracB, mid, labelDx, labelDy, isHighlightRed]
+const initE=()=>[
+ ['cust','p1','wattage, quantity, budget, criteria, typed inquiry'],
+ ['p1','cust','recommended products, FAQ answers'],
+ ['cust','p2','quote / pickup request, visit schedule'],
+ ['p2','cust','reference code, store hours & pass'],
+ ['cust','p3','warranty & Paid Repair Policy consent, symptoms, fault photos'],
+ ['p3','cust','portal units, cause, severity, action'],
+ ['d1','p1','product catalog'],
+ ['d1','p2','product details, stock'],
+ ['p2','d2','quote / reservation ticket'],
+ ['p2','d1','stock reservation hold'],
+ ['d3','p3','UUID / login check'],
+ ['p3','d3','email confirmation, account activation'],
+ ['d4','p3','owned units, warranty'],
+ ['p3','d5','warranty claim (issue, description, fault photo links)'],
+ ['d1','p4','product & stock records',1],
+ ['d2','p4','quote tickets, orders',1],
+ ['d3','p4','customer & POS records',1],
+ ['d4','p4','registered units, warranty',1],
+ ['d5','p4','warranty claims, tech notes',1],
+ ['d6','p4','accounts, roles',1],
+ ['p4','adm','catalog, customer & report data'],
+ ['adm','p4','product, stock & record updates'],
+ ['p4','stf','quote tickets, orders, warranty claims'],
+ ['stf','p4','POS sales, ticket & stock updates'],
+ ['stf','p4','claim decision (approve / reject + reason)',0,null,null,null,null,null,1],
+ ['adm','p4','claim decision (approve / reject + reason)',0,null,null,null,null,null,1],
+ ['p4','d5','updated claim status + reason',0,null,null,null,null,null,1],
+ ['d5','p3','claim history / status check',0,null,null,null,null,null,1],
+ ['p3','cust','claim rejected notice (reason, paid repair option, cannot resubmit)',0,null,null,null,null,null,1]
+];
+
+let N=initN(),E=initE(),guides=[],drag=null,G=[],hov=null;
+try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY));if(s&&s.N&&s.E){N=s.N;E=s.E}}catch(e){}
+const save=()=>{try{localStorage.setItem(STORAGE_KEY,JSON.stringify({N,E}))}catch(e){}};
+const $=id=>document.getElementById(id),byId=id=>N.find(n=>n.id===id);
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const snap=v=>$('sg').checked?Math.round(v/+$('gs').value)*+$('gs').value:v;
+function wrap(s,m){const o=[];let l='';String(s).split(/\s+/).forEach(w=>{if((l+' '+w).trim().length>m&&l){o.push(l);l=w}else l=(l+' '+w).trim()});if(l)o.push(l);return o}
+function tspans(lines,x,cy,lh){const y0=cy-(lines.length-1)*lh/2;return lines.map((t,i)=>`<tspan x="${x}" y="${y0+i*lh}">${esc(t)}</tspan>`).join('')}
+
+// ---- orthogonal routing ----
+function compute(){
+  G=E.map((e,i)=>{const a=byId(e[0]),b=byId(e[1]);let m,sa,sb;
+    if(a.x+a.w<b.x-20){m='H';sa='R';sb='L'}else if(b.x+b.w<a.x-20){m='H';sa='L';sb='R'}
+    else{m='V';if(a.y+a.h<=b.y){sa='B';sb='T'}else{sa='T';sb='B'}}
+    return{i,e,a,b,m,sa,sb}});
+  const sides={};
+  G.forEach(g=>[['a',g.a,g.sa,g.b],['b',g.b,g.sb,g.a]].forEach(([end,n,s,o])=>{
+    const k=n.id+s;(sides[k]=sides[k]||[]).push({g,end,n,s,key:(s==='L'||s==='R')?o.y+o.h/2:o.x+o.w/2})}));
+  Object.values(sides).forEach(l=>{l.sort((u,v)=>u.key-v.key||u.g.i-v.g.i);
+    l.forEach((q,k)=>{const f=q.g.e[q.end==='a'?4:5]??(k+1)/(l.length+1),hz=q.s==='L'||q.s==='R';
+      q.g['c'+q.end]=l.length;q.g['n'+q.end]=q.n;q.g['s'+q.end]=q.s;
+      q.g['p'+q.end]=hz?{x:q.s==='L'?q.n.x:q.n.x+q.n.w,y:q.n.y+q.n.h*f}:{x:q.n.x+q.n.w*f,y:q.s==='T'?q.n.y:q.n.y+q.n.h}})});
+  const grp={};
+  G.forEach(g=>{g.near=g.ca>g.cb?'a':'b';const k=g.near==='a'?g.a.id+g.sa:g.b.id+g.sb;(grp[k]=grp[k]||[]).push(g)});
+  Object.values(grp).forEach(l=>{const d=g=>Math.abs(g.m==='H'?g.pa.y-g.pb.y:g.pa.x-g.pb.x);
+    l.sort((u,v)=>d(v)-d(u)||u.i-v.i);
+    l.forEach((g,s)=>{const f=(s+1)/(l.length+1),n=g['p'+g.near],o=g['p'+(g.near==='a'?'b':'a')];
+      g.mm=g.m==='H'?n.x+(o.x-n.x)*f:n.y+(o.y-n.y)*f})});
+  G.forEach(g=>{const A=g.pa,B=g.pb,m=g.e[6]??g.mm;
+    g.pts=g.m==='H'?(Math.abs(A.y-B.y)<1?[A,B]:[A,{x:m,y:A.y},{x:m,y:B.y},B]):(Math.abs(A.x-B.x)<1?[A,B]:[A,{x:A.x,y:m},{x:B.x,y:m},B])})}
+function setHov(i){hov=i;svg.classList.toggle('hl',i!=null);svg.querySelectorAll('.edge').forEach(el=>el.classList.toggle('on',+el.dataset.e===i))}
+function edgeSvg(){let lines='',labels='',hs='';const placed=[];
+  const hit=(r,q,m)=>r.x<q.x+q.w+m&&r.x+r.w+m>q.x&&r.y<q.y+q.h+m&&r.y+r.h+m>q.y;
+  G.forEach(g=>{const p=g.pts,e=g.e,i=g.i;
+    lines+=`<polyline class="edge" data-e="${i}" points="${p.map(q=>q.x+','+q.y).join(' ')}" fill="none" stroke="${e[9]?'#c0262d':'#333'}" stroke-width="2.4" stroke-linejoin="miter" marker-end="url(#${e[9]?'arn':'ar'})"${e[3]?` marker-start="url(#${e[9]?'arn':'ar'})"`:''}/>`;
+    const ln=wrap(e[2],24),w=Math.max(...ln.map(t=>t.length))*8.6+46,h=ln.length*23+12,segs=[];
+    for(let k=0;k<p.length-1;k++){const a=p[k],b=p[k+1];segs.push({a,b,L:Math.abs(b.x-a.x)+Math.abs(b.y-a.y),hz:Math.abs(a.y-b.y)<1})}
+    const c=[];segs.forEach(s=>[.5,.35,.65,.22,.78].forEach((f,j)=>c.push({s,f,sc:(s.hz?0:900)+(s.L>=(s.hz?w:h)+30?0:500)+j*40-s.L*.01})));
+    c.sort((u,v)=>u.sc-v.sc);
+    const ox=e[7]||0,oy=e[8]||0,pos=q=>({x:q.s.a.x+(q.s.b.x-q.s.a.x)*q.f+ox,y:q.s.a.y+(q.s.b.y-q.s.a.y)*q.f+oy}),
+      box=q=>{const o=pos(q);return{x:o.x-w/2,y:o.y-h/2,w,h}};
+    const ch=c.find(q=>{const b=box(q);return!placed.some(r=>hit(b,r,6))&&!N.some(n=>hit(b,n,4))})||c[0];
+    const o=pos(ch),bx=o.x-w/2,by=o.y-h/2,s=ch.s,dx=Math.sign(s.b.x-s.a.x),dy=Math.sign(s.b.y-s.a.y);placed.push(box(ch));
+    const rev=t=>t.split(' ').map(z=>z.split(',').map(v=>-v).join(',')).join(' ');
+    const tri=dx>0?'-5,-6 6,0 -5,6':dx<0?'5,-6 -6,0 5,6':dy>0?'-6,-5 6,-5 0,6':'-6,5 6,5 0,-6';
+    labels+=`<g class="edge lg" data-e="${i}" data-k="e" data-i="${i}" data-h="l"><rect x="${bx}" y="${by}" width="${w}" height="${h}" rx="7" fill="#fff" stroke="${e[9]?'#c0262d':'#555'}" stroke-width="1.6"/><polygon points="${tri}" transform="translate(${bx+16},${o.y})" fill="${e[9]?'#c0262d':'#333'}"/>`+
+      (e[3]?`<polygon points="${rev(tri)}" transform="translate(${bx+w-16},${o.y})" fill="#333"/>`:'')+
+      `<text class="lbl" text-anchor="middle" dominant-baseline="middle">${tspans(ln,o.x+(e[3]?0:11),o.y,22)}</text></g>`;
+    if(p.length===4){const a=p[1],b=p[2];hs+=`<line class="hm" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" data-h="m" data-i="${i}" data-e="${i}" style="cursor:${g.m==='H'?'ew-resize':'ns-resize'}"/>`}
+    ['a','b'].forEach(z=>hs+=`<circle class="hd" cx="${g['p'+z].x}" cy="${g['p'+z].y}" r="8" data-h="p${z}" data-i="${i}" data-e="${i}"/>`)});
+  return[lines,labels,hs]}
+function nodeSvg(n){
+  const cx=n.x+n.w/2,cy=n.y+n.h/2;let s=`<g class="node" data-id="${n.id}">`;
+  if(n.t==='e')s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="#e8eefc" stroke="#1f3a93" stroke-width="3"/><text text-anchor="middle" dominant-baseline="middle" font-size="28" font-weight="700" data-k="n" data-i="${n.id}" data-f="tx">${tspans(wrap(n.tx,Math.max(4,Math.floor((n.w-30)/14.5))),cx,cy,31)}</text>`;
+  else if(n.t==='p')s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="18" fill="#fff3d6" stroke="#b45309" stroke-width="3"/><line x1="${n.x}" x2="${n.x+n.w}" y1="${n.y+48}" y2="${n.y+48}" stroke="#b45309" stroke-width="2"/>`+
+    `<text text-anchor="middle" dominant-baseline="middle" x="${cx}" y="${n.y+25}" font-size="27" font-weight="700" data-k="n" data-i="${n.id}" data-f="n">${esc(n.n)}</text>`+
+    `<text text-anchor="middle" dominant-baseline="middle" font-size="27" font-weight="700" data-k="n" data-i="${n.id}" data-f="tx">${tspans(wrap(n.tx,Math.floor((n.w-30)/13.5)),cx,n.y+48+(n.h-48)/2,32)}</text>`;
+  else s+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="#e6f4ea"/><line x1="${n.x}" x2="${n.x+n.w}" y1="${n.y}" y2="${n.y}" stroke="#166534" stroke-width="3"/><line x1="${n.x}" x2="${n.x+n.w}" y1="${n.y+n.h}" y2="${n.y+n.h}" stroke="#166534" stroke-width="3"/><line x1="${n.x+64}" x2="${n.x+64}" y1="${n.y}" y2="${n.y+n.h}" stroke="#166534" stroke-width="2"/>`+
+    `<text text-anchor="middle" dominant-baseline="middle" x="${n.x+32}" y="${cy}" font-size="25" font-weight="700" data-k="n" data-i="${n.id}" data-f="n">${esc(n.n)}</text>`+
+    `<text text-anchor="middle" dominant-baseline="middle" font-size="24" data-k="n" data-i="${n.id}" data-f="tx">${tspans(wrap(n.tx,Math.max(6,Math.floor((n.w-74)/11))),n.x+64+(n.w-64)/2,cy,27)}</text>`;
+  return s+'</g>'}
+function r(){const g=+$('gs').value;compute();const[ln,lb,hs]=edgeSvg();const rz=N.map(n=>[['w',n.x+n.w,n.y+n.h/2,'ew-resize'],['h',n.x+n.w/2,n.y+n.h,'ns-resize'],['wh',n.x+n.w,n.y+n.h,'nwse-resize']].map(([k,x,y,c])=>`<rect class="rz" data-rz="${k}" data-id="${n.id}" x="${x-7}" y="${y-7}" width="14" height="14" rx="3" style="cursor:${c}"/>`).join('')).join('');
+  svg.classList.toggle('noh',!$('shh').checked);
+  let h=`<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker><marker id="arn" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c0262d"/></marker><pattern id="gr" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><path d="M${g} 0H0V${g}" fill="none" stroke="#e8e8e8" stroke-width="1"/></pattern></defs>`+
+  `<text x="${W/2}" y="40" text-anchor="middle" font-size="42" font-weight="700" fill="#111">JD Solar - Data Flow Diagram (Level 0)</text>`+
+  ($('shg').checked?`<rect y="60" width="${W}" height="${H-60}" fill="url(#gr)"/>`:'')+ln+N.map(nodeSvg).join('')+hs+lb+rz+
+  guides.map(q=>q.x!=null?`<line x1="${q.x}" x2="${q.x}" y1="0" y2="${H}" stroke="#d6249f" stroke-dasharray="6 5"/>`:`<line y1="${q.y}" y2="${q.y}" x1="0" x2="${W}" stroke="#d6249f" stroke-dasharray="6 5"/>`).join('')+
+  `<g font-size="22"><line x1="40" x2="104" y1="${H-205}" y2="${H-205}" stroke="#c0262d" stroke-width="3" marker-end="url(#arn)"/><text x="122" y="${H-198}">Claim rejection &amp; one-time limit flow</text><rect x="40" y="${H-170}" width="64" height="38" fill="#e8eefc" stroke="#1f3a93" stroke-width="3"/><text x="122" y="${H-143}">External entity</text><rect x="40" y="${H-115}" width="64" height="38" rx="10" fill="#fff3d6" stroke="#b45309" stroke-width="3"/><text x="122" y="${H-88}">Process</text><rect x="40" y="${H-60}" width="64" height="38" fill="#e6f4ea"/><line x1="40" x2="104" y1="${H-60}" y2="${H-60}" stroke="#166534" stroke-width="3"/><line x1="40" x2="104" y1="${H-22}" y2="${H-22}" stroke="#166534" stroke-width="3"/><text x="122" y="${H-33}">Data store</text></g>`;
+  svg.innerHTML=h;setHov(hov)}
+const pt=e=>{const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())};
+svg.addEventListener('pointerdown',e=>{if(ed.style.display==='block')return;const p=pt(e),t=e.target;
+  const z=t.closest('[data-rz]');if(z){drag={type:'rz',n:byId(z.dataset.id),k:z.dataset.rz};e.preventDefault();return}
+  const h=t.closest('[data-h]');
+  if(h){const i=+h.dataset.i;drag={type:h.dataset.h,i,sx:p.x,sy:p.y,ox:G[i].e[7]||0,oy:G[i].e[8]||0};e.preventDefault();return}
+  const g=t.closest('[data-id]');if(!g)return;const n=byId(g.dataset.id);drag={type:'n',n,dx:p.x-n.x,dy:p.y-n.y};e.preventDefault()});
+window.addEventListener('pointermove',e=>{if(!drag)return;const p=pt(e);
+  if(drag.type==='n'){const n=drag.n;let x=p.x-drag.dx,y=p.y-drag.dy;guides=[];
+    if($('sg').checked){x=snap(x);y=snap(y)}
+    if($('sa').checked){let bx=8,by=8,sx=null,sy=null;
+      N.forEach(o=>{if(o===n)return;
+        [o.x,o.x+o.w/2,o.x+o.w].forEach(ox=>[0,n.w/2,n.w].forEach(m=>{const d=ox-(x+m);if(Math.abs(d)<Math.abs(bx)){bx=d;sx=ox}}));
+        [o.y,o.y+o.h/2,o.y+o.h].forEach(oy=>[0,n.h/2,n.h].forEach(m=>{const d=oy-(y+m);if(Math.abs(d)<Math.abs(by)){by=d;sy=oy}}))});
+      if(sx!=null){x+=bx;guides.push({x:sx})}if(sy!=null){y+=by;guides.push({y:sy})}}
+    n.x=Math.max(0,Math.min(W-n.w,x));n.y=Math.max(0,Math.min(H-n.h,y))}
+  else if(drag.type==='rz'){const n=drag.n,m={e:[110,70],p:[200,110],s:[170,56]}[n.t];if(drag.k!=='h')n.w=Math.max(m[0],Math.min(W-n.x,snap(p.x)-n.x));if(drag.k!=='w')n.h=Math.max(m[1],Math.min(H-n.y,snap(p.y)-n.y))}
+  else{const g=G[drag.i],ee=g.e;
+    if(drag.type==='m')ee[6]=snap(g.m==='H'?p.x:p.y);
+    else if(drag.type==='l'){ee[7]=drag.ox+p.x-drag.sx;ee[8]=drag.oy+p.y-drag.sy}
+    else{const z=drag.type[1],n=g['n'+z],s=g['s'+z],hz=s==='L'||s==='R';
+      const f=hz?(snap(p.y)-n.y)/n.h:(snap(p.x)-n.x)/n.w;ee[z==='a'?4:5]=Math.max(.06,Math.min(.94,f))}}
+  r()});
+window.addEventListener('pointerup',()=>{if(drag){drag=null;guides=[];save();r()}});
+svg.addEventListener('mouseover',e=>{const t=e.target.closest('[data-e]'),i=t?+t.dataset.e:null;if(i!==hov)setHov(i)});
+let cur=null;
+svg.addEventListener('dblclick',e=>{const t=e.target.closest('[data-k]');if(!t)return;
+  cur={k:t.dataset.k,i:t.dataset.i,f:t.dataset.f};const b=t.getBoundingClientRect();
+  ed.value=cur.k==='e'?E[cur.i][2]:byId(cur.i)[cur.f];
+  Object.assign(ed.style,{display:'block',left:Math.max(8,b.left+b.width/2-130)+'px',top:(b.top+b.height/2-18)+'px',width:'260px'});ed.focus();ed.select()});
+function done(ok){if(!cur)return;if(ok&&ed.value.trim()){if(cur.k==='e')E[cur.i][2]=ed.value.trim();else byId(cur.i)[cur.f]=ed.value.trim();save()}
+  cur=null;ed.style.display='none';r()}
+ed.addEventListener('keydown',e=>{if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)});
+ed.addEventListener('blur',()=>done(true));
+['sg','sa','shg','gs','shh'].forEach(i=>$(i).addEventListener('change',r));
+const zoom=()=>$('card').style.width=W*$('zm').value/100+'px';
+$('zm').addEventListener('input',zoom);zoom();
+
+$('png').onclick=async()=>{
+  const b=$('png'),t0='Save as PNG';b.disabled=true;b.textContent='Preparing...';
+  try{
+    setHov(null);const ns='http://www.w3.org/2000/svg',c=svg.cloneNode(true);
+    c.querySelectorAll('.hm,.hd,.rz').forEach(x=>x.remove());
+    c.querySelectorAll('rect[fill^="url"]').forEach(x=>x.remove());
+    c.querySelectorAll('line[stroke="#d6249f"]').forEach(x=>x.remove());
+    c.removeAttribute('class');c.removeAttribute('style');
+    const lt=[...svg.querySelectorAll('text')],ct=[...c.querySelectorAll('text')];
+    lt.forEach((t,i)=>{const ts=t.querySelectorAll('tspan'),cs=ct[i].querySelectorAll('tspan'),fix=(el,s)=>{el.setAttribute('textLength',s.getComputedTextLength());el.setAttribute('lengthAdjust','spacingAndGlyphs')};
+      if(ts.length)ts.forEach((s,k)=>fix(cs[k],s));else fix(ct[i],t)});
+    const st=document.createElementNS(ns,'style');
+    st.textContent="text{font-family:'Barlow Condensed','Arial Narrow',Arial,sans-serif}.lbl{font-size:19px;font-weight:500;fill:#222}";
+    const bg=document.createElementNS(ns,'rect');bg.setAttribute('width',W);bg.setAttribute('height',H);bg.setAttribute('fill','#fff');
+    c.insertBefore(bg,c.firstChild);c.insertBefore(st,c.firstChild);
+    c.setAttribute('xmlns',ns);c.setAttribute('width',W);c.setAttribute('height',H);
+    const xml=new XMLSerializer().serializeToString(c),img=new Image();
+    await new Promise((ok,no)=>{img.onload=ok;img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(xml)});
+    const cv=document.createElement('canvas');cv.width=W*2;cv.height=H*2;const cx=cv.getContext('2d');
+    cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(img,0,0,cv.width,cv.height);
+    const blob=await new Promise(ok=>cv.toBlob(ok,'image/png'));
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');a.href=url;a.download='jd-solar-dfd-level0-updated.png';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1500);
+    b.textContent='Saved';
+  }catch(err){b.textContent='Could not save PNG'}
+  setTimeout(()=>{b.textContent=t0;b.disabled=false},1800)};
+
+$('rs').onclick=()=>{N=initN();E=initE();try{localStorage.removeItem(STORAGE_KEY)}catch(e){}r()};
+r();
+</script>
+</body></html>

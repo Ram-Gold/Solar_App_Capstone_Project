@@ -77,8 +77,16 @@ A confirmed equipment sale or installation record tracked through fulfillment.
 _Avoid_: Purchase, transaction
 
 **Warranty Claim**:
-A customer-submitted or staff-logged post-sale defect or service ticket (limited to one lifetime claim per registered product purchase) tracked through `Diagnostic Intake` (`in_review`), `For Verification / Checking` (`checking`), `Approved for Repair / Replacement` (`approved`), `Ready for Release / Pickup` (`ready_for_release`), `Handover Complete` (`resolved`), and `Declined` (`rejected`).
+A customer-submitted or staff-logged post-sale defect or service ticket (limited to one lifetime claim per registered product purchase and requiring photographic **Fault Evidence**) tracked through `Diagnostic Intake` (`in_review`), `For Verification / Checking` (`checking`), `Approved for Repair / Replacement` (`approved`), `Ready for Release / Pickup` (`ready_for_release`), `Handover Complete` (`resolved`), and `Declined` (`rejected`).
 _Avoid_: Support ticket, RMA, return
+
+**Fault Evidence**:
+The required photographic proof (one to four photos) attached when filing a **Warranty Claim** to document a solar luminaire's physical defect, indicator state, or installation condition for technician review.
+_Avoid_: Attachment, media proof, video evidence, photo proof
+
+**Paid Repair Policy**:
+JD Solar's chargeable after-sales servicing terms for solar units disqualified from free warranty replacement due to customer-caused damage, voided coverage, or expired warranty, covering bench evaluation, labor, and replacement parts quoted for **Customer** approval at a **Showroom Branch** before work proceeds.
+_Avoid_: Client-defect charges, at-cost servicing, non-warranty fee, repair surcharge
 
 **Showroom Branch**:
 One of JD Solar's two physical locations (`Quiapo Showroom (Manila)` and `Cavite Distribution Hub`) where customers schedule **Store Pickups** and **Consultation Inquiries**, each displaying live Open or Closed status.

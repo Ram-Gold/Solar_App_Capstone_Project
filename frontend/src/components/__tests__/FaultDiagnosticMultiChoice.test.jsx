@@ -3,10 +3,14 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import FaultDiagnosticModal from '../FaultDiagnosticModal'
 
 // Mock dependencies
-vi.mock('../../lib/customerService', () => ({
-  uploadEvidenceFile: vi.fn(),
-  submitWarrantyClaim: vi.fn().mockResolvedValue({ success: true, claimId: 'CLM-TEST-001' }),
-}))
+vi.mock('../../lib/customerService', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    uploadEvidenceFile: vi.fn(),
+    submitWarrantyClaim: vi.fn().mockResolvedValue({ success: true, claimId: 'CLM-TEST-001' }),
+  }
+})
 
 const mockPurchase = {
   id: 'PURCHASE-123',
@@ -264,13 +268,13 @@ describe('FaultDiagnosticModal Multi-Choice Symptom Selection', () => {
     // Modal elements
     expect(screen.getByText(/WARNING: Risk of Personal Harm and System Damage/i)).toBeTruthy()
     expect(screen.getByText(/WARNING: If you do this you might get harmed or risk breaking the system more/i)).toBeTruthy()
-    expect(screen.getByText(/Store Warranty and Disqualification Policy Notice/i)).toBeTruthy()
+    expect(screen.getByText(/Warranty & Paid Repair Policy Notice/i)).toBeTruthy()
     expect(screen.getByText(/If the problem does not resolve with non-invasive checks/i)).toBeTruthy()
 
     // Test opening the policy modal from the safety warning modal
-    const policyLinkBtn = screen.getByRole('button', { name: /Read 2-Year Warranty and Disqualification Policy/i })
+    const policyLinkBtn = screen.getByRole('button', { name: /Read Warranty Terms & Paid Repair Policy/i })
     fireEvent.click(policyLinkBtn)
-    expect(screen.getByText(/2-Year Solar Warranty & Disqualification Notice/i)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Warranty Terms & Paid Repair Policy/i })).toBeTruthy()
 
     // Close policy modal
     const closePolicyBtns = screen.getAllByRole('button', { name: /^Close$/i })

@@ -20,7 +20,10 @@ export default function ProductMatcherPage() {
 
   const catalogBounds = useMemo(() => getCatalogBounds(products), [products])
   const [criteria, setCriteria] = useState(INITIAL_MATCHER_CRITERIA)
-  const sanitizedCriteria = useMemo(() => sanitizeMatcherCriteria(criteria), [criteria])
+  const sanitizedCriteria = useMemo(
+    () => sanitizeMatcherCriteria(criteria, catalogBounds),
+    [criteria, catalogBounds]
+  )
 
   // Real-time multi-attribute scoring with segregated null-price inquiry items
   const matchResult = useMemo(() => {

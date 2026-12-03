@@ -160,7 +160,7 @@ describe('Customer Account Creation Email & Confirmation Flow', () => {
   })
 
   it('displays non-blocking Awaiting Email Confirmation banner in CustomerPortalPage and supports Resend', async () => {
-    localStorage.setItem('jd_warranty_ack_token-unconfirmed-1', 'true')
+    localStorage.setItem('jd_warranty_ack_v2_token-unconfirmed-1', 'true')
 
     customerService.fetchCustomerPortalData.mockResolvedValue({
       data: {
@@ -219,7 +219,7 @@ describe('Customer Account Creation Email & Confirmation Flow', () => {
   })
 
   it('automatically verifies customer email when visiting portal with ?confirm_email= token', async () => {
-    localStorage.setItem('jd_warranty_ack_token-confirm-1', 'true')
+    localStorage.setItem('jd_warranty_ack_v2_token-confirm-1', 'true')
 
     customerService.confirmCustomerEmailByToken.mockResolvedValue({
       success: true,

@@ -4,16 +4,20 @@ import { MemoryRouter } from 'react-router-dom'
 import CustomerPortalPage from '../CustomerPortalPage'
 import * as customerService from '../../lib/customerService'
 
-vi.mock('../../lib/customerService', () => ({
-  fetchCustomerPortalData: vi.fn(),
-  getCustomerAuthStatus: vi.fn(),
-  setCustomerPassword: vi.fn(),
-  deleteCustomerAccount: vi.fn(),
-  confirmCustomerEmailByToken: vi.fn(),
-  queueAndSendCustomerConfirmationEmail: vi.fn(),
-  uploadEvidenceFile: vi.fn(),
-  submitWarrantyClaim: vi.fn(),
-}))
+vi.mock('../../lib/customerService', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    fetchCustomerPortalData: vi.fn(),
+    getCustomerAuthStatus: vi.fn(),
+    setCustomerPassword: vi.fn(),
+    deleteCustomerAccount: vi.fn(),
+    confirmCustomerEmailByToken: vi.fn(),
+    queueAndSendCustomerConfirmationEmail: vi.fn(),
+    uploadEvidenceFile: vi.fn(),
+    submitWarrantyClaim: vi.fn(),
+  }
+})
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -62,7 +66,7 @@ const initialPortalPayload = {
 describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
   beforeEach(() => {
     localStorage.clear()
-    localStorage.setItem('jd_warranty_ack_cust-token-1', 'true')
+    localStorage.setItem('jd_warranty_ack_v2_cust-token-1', 'true')
     vi.clearAllMocks()
 
     customerService.fetchCustomerPortalData.mockResolvedValue(initialPortalPayload)
@@ -72,6 +76,9 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
       emailConfirmed: true,
       emailConfirmationStatus: 'confirmed',
     })
+    customerService.uploadEvidenceFile.mockResolvedValue(
+      'https://example.supabase.co/storage/v1/object/public/warranty-evidence/claims/defect-photo.jpg'
+    )
     customerService.submitWarrantyClaim.mockResolvedValue({
       success: true,
       claimId: 'a91f0011-2222-3333-4444-555566667777',
@@ -91,7 +98,11 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
     )
   }
 
-  it('plays AnimatedConfirmation without unmounting modal during portal background refresh and transitions to final ticket summary', async () => {
+  function makeValidPhoto(name = 'defect-led.jpg') {
+    return new File(['photo-bytes'], name, { type: 'image/jpeg' })
+  }
+
+  it('plays AnimatedConfirmation without unmounting modal during portal background refresh and transitions to final ticket summary with Fault Evidence thumbnails', async () => {
     customerService.fetchCustomerPortalData
       .mockResolvedValueOnce(initialPortalPayload)
       .mockResolvedValueOnce({
@@ -103,6 +114,9 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
               purchase_id: 'purch-1',
               issue_category: 'Battery Drain / Low Runtime',
               description: 'LED drops to 20% brightness after 3 hours.',
+              media_urls: [
+                'https://example.supabase.co/storage/v1/object/public/warranty-evidence/claims/defect-photo.jpg',
+              ],
               status: 'in_review',
               created_at: '2026-11-17T08:00:00Z',
               product_name: '300W Solar Street Light Pro',
@@ -125,9 +139,18 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
       expect(screen.getByPlaceholderText(/Describe the observed hardware failure symptoms/i)).toBeTruthy()
     })
 
+    // Step 3 must clearly indicate required photos and never say Optional
+    expect(screen.queryByText(/Optional/i)).toBeNull()
+    expect(screen.getByText(/3\. Attach Fault Evidence Photos/i)).toBeTruthy()
+
     fireEvent.change(screen.getByPlaceholderText(/Describe the observed hardware failure symptoms/i), {
       target: { value: 'LED drops to 20% brightness after 3 hours.' },
     })
+
+    const fileInput = screen.getByLabelText('Fault Evidence photos')
+    expect(fileInput.getAttribute('accept')).toBe('image/jpeg,image/png,image/webp')
+    fireEvent.change(fileInput, { target: { files: [makeValidPhoto()] } })
+    expect(screen.getByText('defect-led.jpg')).toBeTruthy()
 
     vi.useFakeTimers()
 
@@ -154,16 +177,18 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
     expect(screen.getByText('Warranty Claim Submitted Successfully')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Return to Customer Portal/i })).toBeTruthy()
 
-    // Clicking Track Claim Status closes modal and opens Service Claims with the new ticket
+    // Clicking Track Claim Status closes modal and opens Service Claims with the new ticket & Fault Evidence thumbnail
     fireEvent.click(screen.getByRole('button', { name: /Track Claim Status/i }))
 
     expect(screen.queryByText('Warranty Claim Submitted Successfully')).toBeNull()
     expect(screen.getByText('TICKET #A91F0011')).toBeTruthy()
     expect(screen.getByLabelText('Claim progress')).toBeTruthy()
     expect(screen.getAllByText('Diagnostic Intake').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByText('Fault Evidence (1 photo)')).toBeTruthy()
+    expect(screen.getByAltText(/Fault Evidence 1 for 300W Solar Street Light Pro/i)).toBeTruthy()
   })
 
-  it('shows accessible inline validation error for blank fault description and clears it on input without calling submitWarrantyClaim', async () => {
+  it('shows accessible inline validation errors for blank fault description and missing Fault Evidence photo and clears each as resolved', async () => {
     renderPortal()
 
     await waitFor(() => {
@@ -173,19 +198,27 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
     fireEvent.click(screen.getByRole('button', { name: /File Claim/i }))
 
     const textarea = await screen.findByPlaceholderText(/Describe the observed hardware failure symptoms/i)
+    const fileInput = screen.getByLabelText('Fault Evidence photos')
     fireEvent.change(textarea, { target: { value: '   ' } })
 
     fireEvent.click(screen.getByRole('button', { name: /Submit Warranty Claim Ticket/i }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert.textContent).toMatch(/Please provide a brief description of the fault/i)
+    const alerts = await screen.findAllByRole('alert')
+    expect(alerts.some((a) => /Please provide a brief description of the fault/i.test(a.textContent))).toBe(true)
+    expect(alerts.some((a) => /Please attach at least one Fault Evidence photo/i.test(a.textContent))).toBe(true)
     expect(textarea.getAttribute('aria-invalid')).toBe('true')
+    expect(fileInput.getAttribute('aria-invalid')).toBe('true')
     expect(customerService.submitWarrantyClaim).not.toHaveBeenCalled()
 
-    // Typing a real fault description clears the inline validation error
+    // Typing a real fault description clears description error while photo error remains until a photo is added
     fireEvent.change(textarea, { target: { value: 'Unit will not turn on at dusk.' } })
-    expect(screen.queryByRole('alert')).toBeNull()
     expect(textarea.getAttribute('aria-invalid')).toBe('false')
+    expect(screen.getByRole('alert').textContent).toMatch(/Please attach at least one Fault Evidence photo/i)
+
+    // Attaching a valid Fault Evidence photo clears the photo validation alert
+    fireEvent.change(fileInput, { target: { files: [makeValidPhoto('panel.jpg')] } })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(fileInput.getAttribute('aria-invalid')).toBeNull()
   })
 
   it('shows inline error alert and keeps entered fault description intact when claim submission fails', async () => {
@@ -201,6 +234,9 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
 
     const textarea = await screen.findByPlaceholderText(/Describe the observed hardware failure symptoms/i)
     fireEvent.change(textarea, { target: { value: 'Battery drains within 2 hours.' } })
+    fireEvent.change(screen.getByLabelText('Fault Evidence photos'), {
+      target: { files: [makeValidPhoto('battery.jpg')] },
+    })
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Submit Warranty Claim Ticket/i }))
@@ -216,7 +252,7 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('rejects oversized and excess media attachments with accessible inline validation alerts', async () => {
+  it('rejects non-image files, oversized photos (>10MB), and excess photos (>4) with accessible inline validation alerts', async () => {
     renderPortal()
 
     await waitFor(() => {
@@ -225,19 +261,25 @@ describe('Customer Portal Warranty Claim Confirmation & Validation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /File Claim/i }))
 
-    const fileInput = await screen.findByLabelText('Evidence attachments')
-    const oversizedFile = new File(['x'], 'oversized-video.mp4', { type: 'video/mp4' })
-    Object.defineProperty(oversizedFile, 'size', { value: 16 * 1024 * 1024 })
+    const fileInput = await screen.findByLabelText('Fault Evidence photos')
 
-    fireEvent.change(fileInput, { target: { files: [oversizedFile] } })
-    expect((await screen.findByRole('alert')).textContent).toMatch(/exceeds the 15MB limit/i)
+    // Reject video files (photos only)
+    const videoFile = new File(['x'], 'clip.mp4', { type: 'video/mp4' })
+    fireEvent.change(fileInput, { target: { files: [videoFile] } })
+    expect((await screen.findByRole('alert')).textContent).toMatch(/JPG, PNG, or WebP/i)
 
-    // Excess files (>4)
+    // Reject oversized image (>10MB)
+    const oversizedPhoto = new File(['x'], 'oversized-photo.jpg', { type: 'image/jpeg' })
+    Object.defineProperty(oversizedPhoto, 'size', { value: 11 * 1024 * 1024 })
+    fireEvent.change(fileInput, { target: { files: [oversizedPhoto] } })
+    expect((await screen.findByRole('alert')).textContent).toMatch(/exceeds the 10MB limit/i)
+
+    // Reject excess photos (>4)
     const fiveFiles = [1, 2, 3, 4, 5].map(
       (n) => new File(['img'], `photo-${n}.jpg`, { type: 'image/jpeg' })
     )
     fireEvent.change(fileInput, { target: { files: fiveFiles } })
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Maximum 4 media files allowed/i)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Maximum 4 Fault Evidence photos allowed/i)
     expect(customerService.submitWarrantyClaim).not.toHaveBeenCalled()
   })
 })

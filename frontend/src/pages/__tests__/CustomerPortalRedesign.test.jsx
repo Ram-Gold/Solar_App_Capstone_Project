@@ -4,16 +4,20 @@ import { MemoryRouter } from 'react-router-dom'
 import CustomerPortalPage from '../CustomerPortalPage'
 import * as customerService from '../../lib/customerService'
 
-vi.mock('../../lib/customerService', () => ({
-  fetchCustomerPortalData: vi.fn(),
-  getCustomerAuthStatus: vi.fn(),
-  setCustomerPassword: vi.fn(),
-  deleteCustomerAccount: vi.fn(),
-  confirmCustomerEmailByToken: vi.fn(),
-  queueAndSendCustomerConfirmationEmail: vi.fn(),
-  uploadEvidenceFile: vi.fn(),
-  submitWarrantyClaim: vi.fn(),
-}))
+vi.mock('../../lib/customerService', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    fetchCustomerPortalData: vi.fn(),
+    getCustomerAuthStatus: vi.fn(),
+    setCustomerPassword: vi.fn(),
+    deleteCustomerAccount: vi.fn(),
+    confirmCustomerEmailByToken: vi.fn(),
+    queueAndSendCustomerConfirmationEmail: vi.fn(),
+    uploadEvidenceFile: vi.fn(),
+    submitWarrantyClaim: vi.fn(),
+  }
+})
 
 vi.mock('../../context/AuthContext', () => ({
   useAuth: () => ({
@@ -75,6 +79,9 @@ const mockPortalPayload = {
         purchase_id: 'purch-2',
         issue_category: 'Battery Drain / Low Runtime',
         description: 'Voltage drops rapidly overnight after 6 hours.',
+        media_urls: [
+          'https://example.supabase.co/storage/v1/object/public/warranty-evidence/claims/battery-evidence.jpg',
+        ],
         status: 'in_review',
         staff_notes: 'Bring battery pack to Quiapo branch for load bench test.',
         created_at: '2026-11-10T08:00:00Z',
@@ -89,7 +96,7 @@ const mockPortalPayload = {
 describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
   beforeEach(() => {
     localStorage.clear()
-    localStorage.setItem('jd_warranty_ack_cust-token-1', 'true')
+    localStorage.setItem('jd_warranty_ack_v2_cust-token-1', 'true')
     vi.clearAllMocks()
 
     customerService.fetchCustomerPortalData.mockResolvedValue(mockPortalPayload)
@@ -138,6 +145,7 @@ describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
     await waitFor(() => {
       expect(screen.getByText('TICKET #A4F912C0')).toBeTruthy()
       expect(screen.getByLabelText('Claim progress')).toBeTruthy()
+      expect(screen.getByText('Fault Evidence (1 photo)')).toBeTruthy()
       expect(screen.getByText(/Bring battery pack to Quiapo branch/i)).toBeTruthy()
     })
   })
@@ -177,6 +185,9 @@ describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
   })
 
   it('allows filing a claim on each unclaimed unit when a customer owns 3 units of the same product and 1 already has a claim', async () => {
+    customerService.uploadEvidenceFile.mockResolvedValue(
+      'https://example.supabase.co/storage/v1/object/public/warranty-evidence/claims/unit2-photo.jpg'
+    )
     customerService.submitWarrantyClaim.mockResolvedValue({
       success: true,
       claimId: 'b88f0022-1111-2222-3333-444455556666',
@@ -216,10 +227,13 @@ describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
     expect(fileClaimBtns).toHaveLength(2)
     expect(screen.getByRole('button', { name: /Active Ticket #654FF9A8/i })).toBeTruthy()
 
-    // Submit a claim on unit-2
+    // Submit a claim on unit-2 with required Fault Evidence photo
     fireEvent.click(fileClaimBtns[0])
     const textarea = await screen.findByPlaceholderText(/Describe the observed hardware failure symptoms/i)
     fireEvent.change(textarea, { target: { value: 'Unit 2 battery drains after 1 hour.' } })
+    fireEvent.change(screen.getByLabelText('Fault Evidence photos'), {
+      target: { files: [new File(['img'], 'unit2.jpg', { type: 'image/jpeg' })] },
+    })
     fireEvent.click(screen.getByRole('button', { name: /Submit Warranty Claim Ticket/i }))
 
     await waitFor(() => {
@@ -228,6 +242,9 @@ describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
           token: 'cust-token-1',
           purchaseId: 'unit-2',
           description: 'Unit 2 battery drains after 1 hour.',
+          mediaUrls: [
+            'https://example.supabase.co/storage/v1/object/public/warranty-evidence/claims/unit2-photo.jpg',
+          ],
         })
       )
     })
@@ -245,7 +262,7 @@ describe('CustomerPortalPage — Calm Device Hub & Modal Verification', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog')).toBeTruthy()
-      expect(screen.getByText('2-Year Solar Warranty & Disqualification Notice')).toBeTruthy()
+      expect(screen.getByText('Warranty Terms & Paid Repair Policy')).toBeTruthy()
     })
 
     const closeBtns = screen.getAllByRole('button', { name: /Close/i })

@@ -1,9 +1,12 @@
+import { useState, useEffect } from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import CustomerPortalPage from '../CustomerPortalPage'
+import ProtectedRoute from '../../components/ProtectedRoute'
 import UsersScreen from '../../components/admin/UsersScreen'
 import RegisterSaleScreen from '../../components/admin/RegisterSaleScreen'
+import { WARRANTY_ACK_STORAGE_PREFIX } from '../../components/WarrantyTermsModal'
 
 // Mock Supabase client
 vi.mock('../../lib/supabaseClient', () => {
@@ -112,26 +115,49 @@ vi.mock('../../lib/customerService', () => ({
   })
 }))
 
-// Mock AuthContext
+// Mock AuthContext with per-test role control and reactive state updates
+const mockSignOut = vi.fn().mockResolvedValue(undefined)
+const mockSetCustomerSession = vi.fn()
+const authListeners = new Set()
+const notifyAuthListeners = () => {
+  authListeners.forEach((listener) => listener())
+}
+const mockAuthState = {
+  user: { id: 'cust-user', accessToken: 'valid-test-token-123' },
+  role: 'customer',
+  loading: false,
+  signOut: mockSignOut,
+  setCustomerSession: mockSetCustomerSession
+}
+
 vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({
-    user: { id: 'admin-user' },
-    role: 'admin',
-    signOut: vi.fn()
-  })
+  useAuth: () => {
+    const [, setVersion] = useState(0)
+    useEffect(() => {
+      const listener = () => setVersion((v) => v + 1)
+      authListeners.add(listener)
+      return () => {
+        authListeners.delete(listener)
+      }
+    }, [])
+    return mockAuthState
+  }
 }))
 
-describe('First-Time Customer Warranty Terms & Policy Modal', () => {
+describe('First-Time Customer Warranty Terms & Paid Repair Policy Modal', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
+    mockAuthState.user = { id: 'cust-user', accessToken: 'valid-test-token-123' }
+    mockAuthState.role = 'customer'
+    mockAuthState.loading = false
   })
 
   afterEach(() => {
     cleanup()
   })
 
-  it('renders mandatory First-Time Warranty Modal on initial portal entry and unblocks on acceptance', async () => {
+  it('renders mandatory First-Time Paid Repair Policy Modal on initial portal entry and unblocks on acceptance', async () => {
     render(
       <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
         <CustomerPortalPage />
@@ -143,40 +169,170 @@ describe('First-Time Customer Warranty Terms & Policy Modal', () => {
       expect(screen.getByText(/Welcome, Juan Dela Cruz!/i)).toBeDefined()
     })
 
-    // 1. Verify modal appears automatically for first-time visitor
+    // 1. Verify modal appears automatically for first-time Customer with GLOSSARY vocabulary
     expect(screen.getByRole('dialog')).toBeDefined()
-    expect(screen.getByText('2-Year Solar Warranty & Disqualification Notice')).toBeDefined()
-    expect(screen.getByText(/First-Time Portal Access Acknowledgment/i)).toBeDefined()
+    expect(screen.getByText('Warranty Terms & Paid Repair Policy')).toBeDefined()
+    expect(screen.getByText(/First-Time Customer Portal Acknowledgment/i)).toBeDefined()
     expect(screen.getByText(/24 Months \(2 Years\)/i)).toBeDefined()
+    expect(screen.queryByText(/customer dashboard/i)).toBeNull()
 
-    // 2. Verify disqualification and customer carelessness clauses
+    // 2. Verify disqualification and structured Paid Repair Policy clauses
     expect(screen.getByText(/3\. Disqualified Conditions & Damage Exclusions/i)).toBeDefined()
     expect(screen.getByText(/customer carelessness, or operational negligence/i)).toBeDefined()
+    expect(screen.getByText(/4\. Paid Repair Policy for Disqualified & Out-of-Warranty Units/i)).toBeDefined()
+    expect(screen.getByText(/Required Troubleshooting Intake:/i)).toBeDefined()
+    expect(screen.getByText(/Bench Evaluation & Diagnostics:/i)).toBeDefined()
+    expect(screen.getByText(/Chargeable Parts & Labor:/i)).toBeDefined()
+    expect(screen.getByText(/Branch Quote Approval Before Work:/i)).toBeDefined()
 
-    // 3. Verify acknowledgment button is disabled until checkbox is checked
-    const acknowledgeBtn = screen.getByRole('button', { name: /Acknowledge & Access Dashboard/i })
-    expect(acknowledgeBtn.disabled).toBe(true)
+    // 3. Verify combined checkbox explicitly names Paid Repair Policy & button is disabled until checked
+    const agreementCheckbox = screen.getByRole('checkbox', {
+      name: /I accept the 24-Month Warranty Terms and the Paid Repair Policy for customer-caused damage/i
+    })
+    const accessBtn = screen.getByRole('button', { name: /^Access Portal$/i })
+    expect(accessBtn.disabled).toBe(true)
 
     // 4. Mark checkbox
-    const agreementCheckbox = screen.getByRole('checkbox')
     fireEvent.click(agreementCheckbox)
-    expect(acknowledgeBtn.disabled).toBe(false)
+    expect(accessBtn.disabled).toBe(false)
 
-    // 5. Click acknowledge
-    fireEvent.click(acknowledgeBtn)
+    // 5. Click Access Portal
+    fireEvent.click(accessBtn)
 
     // Modal should close
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
-    // Check that localStorage recorded acceptance
-    expect(localStorage.getItem('jd_warranty_ack_valid-test-token-123')).toBe('true')
+    // Check that versioned v2 localStorage key recorded acceptance
+    expect(localStorage.getItem(`${WARRANTY_ACK_STORAGE_PREFIX}valid-test-token-123`)).toBe('true')
   })
 
-  it('does NOT show modal on subsequent visits, but allows reviewing terms via button', async () => {
-    // Pre-acknowledge
+  it('re-prompts returning Customers who only accepted the legacy v1 acknowledgment key', async () => {
     localStorage.setItem('jd_warranty_ack_valid-test-token-123', 'true')
+
+    render(
+      <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
+        <CustomerPortalPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome, Juan Dela Cruz!/i)).toBeDefined()
+    })
+
+    expect(screen.getByRole('dialog')).toBeDefined()
+    expect(screen.getByText('Warranty Terms & Paid Repair Policy')).toBeDefined()
+  })
+
+  it('signs out and navigates home when Customer clicks Decline & Sign Out', async () => {
+    localStorage.setItem('jd_customer_token', 'valid-test-token-123')
+
+    render(
+      <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
+        <Routes>
+          <Route path="/portal" element={<CustomerPortalPage />} />
+          <Route path="/" element={<div>Home Landing</div>} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeDefined()
+    })
+
+    const declineBtn = screen.getByRole('button', { name: /Decline & Sign Out/i })
+    fireEvent.click(declineBtn)
+
+    await waitFor(() => {
+      expect(mockSetCustomerSession).toHaveBeenCalledWith(null)
+      expect(mockSignOut).toHaveBeenCalledTimes(1)
+      expect(screen.getByText('Home Landing')).toBeDefined()
+    })
+
+    expect(localStorage.getItem('jd_customer_token')).toBeNull()
+    expect(localStorage.getItem(`${WARRANTY_ACK_STORAGE_PREFIX}valid-test-token-123`)).toBeNull()
+  })
+
+  it('navigates to Home Landing and never redirects to /login when declining inside ProtectedRoute after checking agreement', async () => {
+    localStorage.setItem('jd_customer_token', 'valid-test-token-123')
+
+    const clearSessionState = () => {
+      mockAuthState.user = null
+      mockAuthState.role = null
+      notifyAuthListeners()
+    }
+    mockSetCustomerSession.mockImplementation((token) => {
+      if (!token) {
+        clearSessionState()
+      }
+    })
+    mockSignOut.mockImplementation(async () => {
+      clearSessionState()
+    })
+
+    function LocationProbe() {
+      const loc = useLocation()
+      return <div data-testid="declined-location">{loc.pathname + loc.search}</div>
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
+        <Routes>
+          <Route
+            path="/portal"
+            element={
+              <ProtectedRoute allowedRoles={['customer', 'admin', 'staff']}>
+                <CustomerPortalPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              <>
+                <div>Portal Login Page</div>
+                <LocationProbe />
+              </>
+            }
+          />
+          <Route
+            path="/"
+            element={
+              <>
+                <div>Home Landing</div>
+                <LocationProbe />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('dialog')).toBeDefined()
+    })
+
+    const agreementCheckbox = screen.getByRole('checkbox', {
+      name: /I accept the 24-Month Warranty Terms and the Paid Repair Policy for customer-caused damage/i
+    })
+    fireEvent.click(agreementCheckbox)
+
+    const declineBtn = screen.getByRole('button', { name: /Decline & Sign Out/i })
+    fireEvent.click(declineBtn)
+
+    await waitFor(() => {
+      expect(screen.getByText('Home Landing')).toBeDefined()
+      expect(screen.getByTestId('declined-location').textContent).toBe('/')
+    })
+
+    expect(screen.queryByText('Portal Login Page')).toBeNull()
+    expect(localStorage.getItem('jd_customer_token')).toBeNull()
+    expect(localStorage.getItem(`${WARRANTY_ACK_STORAGE_PREFIX}valid-test-token-123`)).toBeNull()
+  })
+
+  it('does NOT show modal on subsequent visits after v2 acceptance, but allows reviewing terms via button', async () => {
+    localStorage.setItem(`${WARRANTY_ACK_STORAGE_PREFIX}valid-test-token-123`, 'true')
 
     render(
       <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
@@ -191,13 +347,13 @@ describe('First-Time Customer Warranty Terms & Policy Modal', () => {
     // Modal should NOT be present initially
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    // Click "Terms & Policy" in overview banner to review
+    // Click "Terms & Policy" in header to review
     const reviewBtn = screen.getByRole('button', { name: /Terms & Policy/i })
     fireEvent.click(reviewBtn)
 
     // Modal should now open in review mode with a Close button
     expect(screen.getByRole('dialog')).toBeDefined()
-    expect(screen.getByText('2-Year Solar Warranty & Disqualification Notice')).toBeDefined()
+    expect(screen.getByText('Warranty Terms & Paid Repair Policy')).toBeDefined()
 
     const closeBtns = screen.getAllByRole('button', { name: /Close/i })
     fireEvent.click(closeBtns[0])
@@ -207,7 +363,34 @@ describe('First-Time Customer Warranty Terms & Policy Modal', () => {
     })
   })
 
+  it('bypasses the mandatory first-time modal for Staff Members and Administrators while keeping Terms & Policy reviewable', async () => {
+    mockAuthState.user = { id: 'staff-user' }
+    mockAuthState.role = 'staff'
+
+    render(
+      <MemoryRouter initialEntries={['/portal?token=valid-test-token-123']}>
+        <CustomerPortalPage />
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText(/Welcome, Juan Dela Cruz!/i)).toBeDefined()
+    })
+
+    // Mandatory consent gate is bypassed and nothing is stored on the customer's behalf
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(`${WARRANTY_ACK_STORAGE_PREFIX}valid-test-token-123`)).toBeNull()
+
+    // Operational personnel can still review the policy on demand
+    fireEvent.click(screen.getByRole('button', { name: /Terms & Policy/i }))
+    expect(screen.getByRole('dialog')).toBeDefined()
+    expect(screen.getByText('Warranty Terms & Paid Repair Policy')).toBeDefined()
+    expect(screen.queryByRole('button', { name: /^Access Portal$/i })).toBeNull()
+  })
+
   it('does NOT show a warranty warning modal upon creating a new user account in admin panel', async () => {
+    mockAuthState.user = { id: 'admin-user' }
+    mockAuthState.role = 'admin'
     render(
       <MemoryRouter>
         <UsersScreen />

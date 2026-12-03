@@ -7,9 +7,9 @@ import {
   MOUNTING_OPTIONS,
   BUDGET_PRESETS,
   QUANTITY_PRESETS,
-  WATTAGE_BOUNDS,
   QUANTITY_BOUNDS,
   getBudgetBounds,
+  getWattageBounds,
 } from './matcherConfig'
 import NumericCriterionInput from './NumericCriterionInput'
 import FieldTooltip from './FieldTooltip'
@@ -64,6 +64,9 @@ export default function MatcherCriteriaFields({
       : catalogBounds?.budgetPresets || BUDGET_PRESETS
 
   const currentBudgetBounds = getBudgetBounds(budgetMode)
+  const wattageBounds = getWattageBounds(catalogBounds)
+  const wattageMaxLength = Math.max(5, String(wattageBounds.max).length + 1)
+  const quantityMaxLength = String(QUANTITY_BOUNDS.max).length + 1
 
   const handleBudgetModeSwitch = (nextMode) => {
     if (nextMode === budgetMode) return
@@ -222,7 +225,7 @@ export default function MatcherCriteriaFields({
           tooltip={
             <FieldTooltip
               label="Wattage"
-              description={`Higher watts provide brighter coverage for wider spaces. Valid range: ${WATTAGE_BOUNDS.min}W to ${WATTAGE_BOUNDS.max.toLocaleString()}W. Leave blank for Any.`}
+              description={`Higher watts provide brighter coverage for wider spaces. Valid range: ${wattageBounds.min}W to ${wattageBounds.max.toLocaleString()}W. Leave blank for Any.`}
               variant={variant}
             />
           }
@@ -238,6 +241,9 @@ export default function MatcherCriteriaFields({
           suffix="W"
           placeholder="Any"
           allowAny
+          maxLength={wattageMaxLength}
+          maxCap={wattageBounds.max}
+          capMessage={`Maximum wattage is capped at ${wattageBounds.max.toLocaleString()}W, the highest wattage available in our catalog.`}
           variant={variant}
           error={wattageError}
         />
@@ -248,7 +254,7 @@ export default function MatcherCriteriaFields({
           tooltip={
             <FieldTooltip
               label="Quantity"
-              description={`Number of solar lights needed (${QUANTITY_BOUNDS.min} to ${QUANTITY_BOUNDS.max.toLocaleString()} units). Used to calculate estimated project totals.`}
+              description={`Number of solar lights needed (${QUANTITY_BOUNDS.min} to ${QUANTITY_BOUNDS.max.toLocaleString()} units). Need more than ${QUANTITY_BOUNDS.max.toLocaleString()}? Enter ${QUANTITY_BOUNDS.max.toLocaleString()} and contact the owner to request a larger order.`}
               variant={variant}
             />
           }
@@ -257,6 +263,9 @@ export default function MatcherCriteriaFields({
           presets={QUANTITY_PRESETS.map((q) => ({ label: q === 50 ? '50+' : `${q}`, value: q }))}
           suffix={safeQuantity === 1 ? 'unit' : 'units'}
           placeholder="1"
+          maxLength={quantityMaxLength}
+          maxCap={QUANTITY_BOUNDS.max}
+          capMessage={`Maximum quantity is capped at ${QUANTITY_BOUNDS.max.toLocaleString()} units. Enter ${QUANTITY_BOUNDS.max.toLocaleString()} and contact the owner for larger orders.`}
           variant={variant}
           error={quantityError}
         />
@@ -325,6 +334,8 @@ export default function MatcherCriteriaFields({
             prefix="₱"
             placeholder="Any"
             allowAny
+            formatWithCommas
+            maxLength={8}
             variant={variant}
             error={budgetError}
           />

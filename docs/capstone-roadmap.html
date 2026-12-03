@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JD Solar Capstone — Calm 4-Stage Roadmap</title>
+  <style>
+    :root {
+      --bg: #f6f5f0;
+      --surface: #ffffff;
+      --soft: #efede6;
+      --ink: #1c1d1f;
+      --muted: #5d6269;
+      --line: #e2dfd5;
+      --amber: #b45309;
+      --amber-bg: #fef3c7;
+      --green: #166534;
+      --green-bg: #dcfce7;
+      --blue: #1d4ed8;
+      --blue-bg: #dbeafe;
+      --red: #b91c1c;
+      --red-bg: #fee2e2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    .wrap {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 28px 18px 80px;
+    }
+
+    /* Header */
+    .top {
+      margin-bottom: 22px;
+    }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(24px, 3vw, 30px);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      max-width: 65ch;
+    }
+
+    /* Reassurance strip */
+    .split-banner {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 12px;
+      margin: 20px 0 24px;
+    }
+
+    .split-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 15px 18px;
+    }
+
+    .split-card strong {
+      display: block;
+      font-size: 14px;
+      margin-bottom: 3px;
+    }
+
+    .split-card span {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .split-card.ai { border-left: 4px solid var(--blue); }
+    .split-card.you { border-left: 4px solid var(--amber); }
+
+    /* Horizontal Roadmap Stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    @media (max-width: 680px) {
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .step-btn {
+      appearance: none;
+      text-align: left;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 14px;
+      padding: 13px 14px;
+      cursor: pointer;
+      font: inherit;
+      transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+    }
+
+    .step-btn:hover {
+      border-color: #bbb6a8;
+    }
+
+    .step-btn.active {
+      border-color: var(--ink);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.07);
+    }
+
+    .step-btn.complete {
+      background: #f3fbf5;
+      border-color: #86efac;
+    }
+
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .step-num {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .step-btn.active .step-num { color: var(--ink); }
+    .step-btn.complete .step-num { color: var(--green); }
+
+    .step-count {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--soft);
+      color: var(--muted);
+    }
+
+    .step-btn.complete .step-count {
+      background: var(--green-bg);
+      color: var(--green);
+    }
+
+    .step-name {
+      display: block;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .step-time {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Active Stage Panel */
+    .stage-panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 26px 26px 22px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+
+    .stage-panel.active {
+      display: block;
+    }
+
+    .stage-head {
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+
+    .stage-kicker {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+
+    .stage-head h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      letter-spacing: -0.015em;
+    }
+
+    .stage-head p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    /* Owner Group */
+    .group-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin: 20px 0 10px;
+    }
+
+    .group-label:first-of-type { margin-top: 0; }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+
+    .dot-ai { background: var(--blue); }
+    .dot-you { background: var(--amber); }
+
+    .items {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 12px;
+      align-items: start;
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fcfcfa;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .item.done {
+      opacity: 0.58;
+      background: #f4faf5;
+      border-color: #bbf7d0;
+    }
+
+    .item.done .item-title {
+      text-decoration: line-through;
+    }
+
+    .item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    .item-title {
+      display: block;
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+
+    .item-desc {
+      display: block;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .pill {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .pill-ai { background: var(--blue-bg); color: var(--blue); }
+    .pill-doc { background: var(--amber-bg); color: var(--amber); }
+    .pill-opt { background: var(--soft); color: var(--muted); }
+
+    .stage-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 24px;
+      padding-top: 18px;
+      border-top: 1px solid var(--line);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    .btn:hover { background: var(--soft); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .btn-primary:hover { background: #33353a; }
+
+    .overall {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .overall button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      text-decoration: underline;
+      font: inherit;
+      cursor: pointer;
+      margin-left: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <span class="tag">JD Solar Capstone 2</span>
+      <h1>Your Calm 4-Stage Roadmap</h1>
+      <p class="sub">
+        Ignore the giant list for now. Just focus on <strong>one stage at a time</strong>.
+        Everything marked <strong>AI Can Do</strong> can be built or edited for you right here — you only need to handle the quick Google Docs / Word updates.
+      </p>
+    </div>
+
+    <div class="split-banner">
+      <div class="split-card ai">
+        <strong>What I Can Do For You</strong>
+        <span>All website fixes, database warranty update, and the 5 text edits on your DFD file.</span>
+      </div>
+      <div class="split-card you">
+        <strong>What You Do in Google Docs / Word</strong>
+        <span>Paste the updated DFD image, fix a handful of paper sentences, and fill in Matrix page numbers.</span>
+      </div>
+    </div>
+
+    <!-- 4-STAGE STEPPER -->
+    <nav class="stepper" aria-label="Roadmap stages">
+      <button class="step-btn active" data-stage="1" type="button">
+        <div class="step-top">
+          <span class="step-num">Stage 1</span>
+          <span class="step-count" data-count="1">0/4</span>
+        </div>
+        <span class="step-name">Lock In Sir Capiral</span>
+        <span class="step-time">Main target first</span>
+      </button>
+
+      <button class="step-btn" data-stage="2" type="button">
+        <div class="step-top">
+          <span class="step-num">Stage 2</span>
+          <span class="step-count" data-count="2">0/4</span>
+        </div>
+        <span class="step-name">Match Your New DFD</span>
+        <span class="step-time">Claims &amp; Ms. Tejano</span>
+      </button>
+
+      <button class="step-btn" data-stage="3" type="button">
+        <div class="step-top">
+          <span class="step-num">Stage 3</span>
+          <span class="step-count" data-count="3">0/5</span>
+        </div>
+        <span class="step-name">Fix Big Paper Traps</span>
+        <span class="step-time">~20 mins in Docs</span>
+      </button>
+
+      <button class="step-btn" data-stage="4" type="button">
+        <div class="step-top">
+          <span class="step-num">Stage 4</span>
+          <span class="step-count" data-count="4">0/4</span>
+        </div>
+        <span class="step-name">Final Polish &amp; Matrix</span>
+        <span class="step-time">~15 mins before submit</span>
+      </button>
+    </nav>
+
+    <!-- STAGE 1 -->
+    <section class="stage-panel active" data-panel="1">
+      <div class="stage-head">
+        <div class="stage-kicker">Stage 1 of 4 — Start Here</div>
+        <h2>Lock In Sir Capiral's Two Requests</h2>
+        <p>
+          Sir Capiral's user-input Product Matcher is already done. This stage finishes his <strong>charges policy for customer-damaged solar units</strong> so the website matches what you promised him.
+        </p>
+      </div>
+
+      <div class="group-label"><span class="dot dot-ai"></span>I Can Do These For You in Code</div>
+      <div class="items">
+        <label class="item" data-id="r1">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Make the first-time Customer Portal popup explicitly mention Repair Fees <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Update the checkbox wording to clearly state repair charges apply for mishandled/customer-damaged units, and save the customer's agreement permanently in the database.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r2">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Show the Fault Summary and Repair-Charges Notice on Diagnostic Step 5 <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Display the fault code, 4-part scorecard, and repair-charges warning right on Step 5 (as your paper already says it does), and clean up the casual warning wording.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r3">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Add a Repair-Fee Agreement Checkbox on the File Warranty Claim form <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">So even customers who skip troubleshooting and go straight to "File Claim" must acknowledge paid repair charges for customer-caused damage.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r4">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Optional: Replace the Browse Catalog budget slider with a typed input <span class="pill pill-opt">Optional</span></span>
+            <span class="item-desc">The Product Matcher already has zero sliders; swapping this last sidebar slider on Browse just removes any chance of Sir Capiral spotting one.</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="stage-footer">
+        <button class="btn" disabled type="button">&larr; Previous</button>
+        <button class="btn btn-primary" data-go="2" type="button">Next: Stage 2 &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STAGE 2 -->
+    <section class="stage-panel" data-panel="2">
+      <div class="stage-head">
+        <div class="stage-kicker">Stage 2 of 4 — Sync System + DFD</div>
+        <h2>Match Your New DFD &amp; Clean Up Ms. Tejano's Term</h2>
+        <p>
+          Make the website follow your new red claim-rejection DFD arrows, remove the last leftover "Approved for Release" text, and tweak 5 labels in your existing DFD (no remake needed).
+        </p>
+      </div>
+
+      <div class="group-label"><span class="dot dot-ai"></span>I Can Do These For You in Code &amp; DFD File</div>
+      <div class="items">
+        <label class="item" data-id="r5">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Remove the last "Approved for Release" label on the Customer Portal <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Rename Step 2 on the customer's claim progress bar from "Approved for Release" to "Approved / Ready for Pickup" so Ms. Tejano's old term is completely gone.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r6">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Enforce your DFD's Rejection Flow on the Website <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Require Staff/Admin to type a reason before declining a claim, and display a clear "Declined — Cannot Resubmit (Paid branch repair available)" notice on the customer's claim card.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r7">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Align Database Warranty Default to 24 Months <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Right now products default to 12 months in the database while your warranty terms say 24 months (2 years). Setting them all to 24 months removes that conflict.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r8">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Apply the 5 Small Edits to Your Existing DFD HTML <span class="pill pill-ai">AI Can Do</span></span>
+            <span class="item-desc">Keep your red rejection arrows; update "survey answers" &rarr; typed criteria, remove non-existent D2 box, remove "rule" from Admin updates, add repair-fee wording, and match table names.</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="stage-footer">
+        <button class="btn" data-go="1" type="button">&larr; Stage 1</button>
+        <button class="btn btn-primary" data-go="3" type="button">Next: Stage 3 &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STAGE 3 -->
+    <section class="stage-panel" data-panel="3">
+      <div class="stage-head">
+        <div class="stage-kicker">Stage 3 of 4 — Paper Contradictions</div>
+        <h2>Fix the 5 Biggest Traps in Your Capstone Paper</h2>
+        <p>
+          These are the exact paper contradictions a panelist is most likely to spot while flipping through Chapters 4, 5, and 6. Knock out just these 5 first.
+        </p>
+      </div>
+
+      <div class="group-label"><span class="dot dot-you"></span>You / Groupmates Do This in Google Docs / Word</div>
+      <div class="items">
+        <label class="item" data-id="r9">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Delete the leftover "Approved for Release" bullet in Chapter 5.1.2 <span class="pill pill-doc">1 min</span></span>
+            <span class="item-desc">Under Figure 35 (Kanban Warranty Claim Triage), delete the old bullet right above the new "Approved for Repair / Replacement" bullet.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r10">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fix the wrong Reliability average in Table 19 (4.64 &rarr; 4.50) <span class="pill pill-doc">1 min</span></span>
+            <span class="item-desc">Table 19 accidentally says 4.64 (copied from Table 18), while Table 23 and Chapter 6.1 say 4.50. Change Table 19 to 4.50.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r11">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Swap in your updated DFD image &amp; update Chapter 4.3.3 + Table 1 <span class="pill pill-doc">5 mins</span></span>
+            <span class="item-desc">Remove the non-existent D2 (Matching Logs) and D9 (Email Queue) rows, match the store count to your DFD, and add 2 sentences explaining the new red claim-rejection &amp; one-time limit flow.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r12">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Find &amp; Replace old "button-driven survey" / "Match Wizard" wording <span class="pill pill-doc">5 mins</span></span>
+            <span class="item-desc">In Ch. 1 intro, Ch. 2, Table 13 (IT-02), Table 14 (ST-02), and Ch. 6.1, change Product Matching mentions to "user-input Product Matcher" so they match Sir Capiral's revision.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r13">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fix the 3 "Paper vs. Reality" claims (Tariffs, Video, Diagnostics) <span class="pill pill-doc">8 mins</span></span>
+            <span class="item-desc">(a) Remove "electricity tariff parameters in the admin panel" from Ch. 6.3. (b) Change "photo and video" to "photos only (1–4 photos)" in Table 9 &amp; Ch. 5.1.1. (c) Fix UT-06 (keyword match is in FAQ Chatbot, not Diagnostic Engine) and Ch. 1.2 (no "inverter" or "installation date").</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="stage-footer">
+        <button class="btn" data-go="2" type="button">&larr; Stage 2</button>
+        <button class="btn btn-primary" data-go="4" type="button">Next: Stage 4 &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STAGE 4 -->
+    <section class="stage-panel" data-panel="4">
+      <div class="stage-head">
+        <div class="stage-kicker">Stage 4 of 4 — Finish Line</div>
+        <h2>Fix the Revision Matrix &amp; Quick Final Polish</h2>
+        <p>
+          Do this last — right after you export your final manuscript — so every page number and table number is 100% locked in before your first submission.
+        </p>
+      </div>
+
+      <div class="group-label"><span class="dot dot-you"></span>You / Groupmates Do This Before Printing / Submitting</div>
+      <div class="items">
+        <label class="item" data-id="r14">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fix the copy-paste mix-up on Ms. Jessel Tejano's Matrix row <span class="pill pill-doc">2 mins</span></span>
+            <span class="item-desc">Her Plan of Action accidentally talks about paid damage repairs instead of renaming "Approved for Release". Replace that first sentence with the actual stage rename.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r15">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fill in Revision Matrix Header, Sir Capiral's updated action, and Page Numbers <span class="pill pill-doc">5 mins</span></span>
+            <span class="item-desc">Add Student Name, Program, Defense Date, exact Page Numbers for every panelist's change, and update Sir Capiral's row to mention the portal, Step 5, and claim form charges policy.</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r16">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fix Paper Table Numbering, Typo, and Respondent Count <span class="pill pill-doc">5 mins</span></span>
+            <span class="item-desc">Rename Table 13 to "Integration Testing", fix the two "Table 20" captions, fix "Critical Critical" typo in Ch. 5.1.2, and make the IT student count consistent (21 vs. 22).</span>
+          </div>
+        </label>
+
+        <label class="item" data-id="r17">
+          <input type="checkbox">
+          <div>
+            <span class="item-title">Fill in the Blank Approval Sheet Names &amp; Refresh Screenshots <span class="pill pill-doc">5 mins</span></span>
+            <span class="item-desc">Replace "Capstone Project / Name of Proponents / Panelist 1" placeholders on the front Approval Sheets, and drop in fresh screenshots of Step 5 &amp; the Customer Portal.</span>
+          </div>
+        </label>
+      </div>
+
+      <div class="stage-footer">
+        <button class="btn" data-go="3" type="button">&larr; Stage 3</button>
+        <button class="btn btn-primary" onclick="window.print()" type="button">Print / Save PDF</button>
+      </div>
+    </section>
+
+    <div class="overall">
+      <span id="overallText">0 of 17 roadmap steps done</span>
+      <button id="resetAll" type="button">Reset progress</button>
+    </div>
+  </div>
+
+  <script>
+    const KEY = 'jdsolar_roadmap_v1';
+    const stepBtns = Array.from(document.querySelectorAll('.step-btn'));
+    const panels = Array.from(document.querySelectorAll('.stage-panel'));
+    const items = Array.from(document.querySelectorAll('.item'));
+    const overallText = document.getElementById('overallText');
+
+    function read() {
+      try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+    }
+    function write(obj) {
+      try { localStorage.setItem(KEY, JSON.stringify(obj)); } catch {}
+    }
+
+    function showStage(num) {
+      stepBtns.forEach(b => b.classList.toggle('active', b.dataset.stage === String(num)));
+      panels.forEach(p => p.classList.toggle('active', p.dataset.panel === String(num)));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function refreshCounts() {
+      let totalDone = 0;
+      panels.forEach(panel => {
+        const stage = panel.dataset.panel;
+        const stageItems = Array.from(panel.querySelectorAll('.item'));
+        const done = stageItems.filter(el => el.querySelector('input').checked).length;
+        totalDone += done;
+        const badge = document.querySelector(`[data-count="${stage}"]`);
+        const btn = document.querySelector(`.step-btn[data-stage="${stage}"]`);
+        if (badge) badge.textContent = `${done}/${stageItems.length}`;
+        if (btn) btn.classList.toggle('complete', done === stageItems.length && stageItems.length > 0);
+      });
+      overallText.textContent = `${totalDone} of ${items.length} roadmap steps done`;
+    }
+
+    const state = read();
+    items.forEach(el => {
+      const id = el.dataset.id;
+      const cb = el.querySelector('input');
+      if (state[id]) {
+        cb.checked = true;
+        el.classList.add('done');
+      }
+      cb.addEventListener('change', () => {
+        const next = read();
+        next[id] = cb.checked;
+        write(next);
+        el.classList.toggle('done', cb.checked);
+        refreshCounts();
+      });
+    });
+
+    stepBtns.forEach(b => b.addEventListener('click', () => showStage(b.dataset.stage)));
+    document.querySelectorAll('[data-go]').forEach(b => {
+      b.addEventListener('click', () => showStage(b.dataset.go));
+    });
+
+    document.getElementById('resetAll').addEventListener('click', () => {
+      if (!confirm('Reset all roadmap checkboxes?')) return;
+      write({});
+      items.forEach(el => {
+        el.querySelector('input').checked = false;
+        el.classList.remove('done');
+      });
+      refreshCounts();
+    });
+
+    refreshCounts();
+  </script>
+</body>
+</html>

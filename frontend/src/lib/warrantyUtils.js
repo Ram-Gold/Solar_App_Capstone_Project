@@ -16,7 +16,7 @@ export function formatDate(dateString) {
   }
 }
 
-export function calculateExpiryDate(purchaseDateStr, warrantyMonths = 12) {
+export function calculateExpiryDate(purchaseDateStr, warrantyMonths = 24) {
   const purchase = purchaseDateStr ? new Date(purchaseDateStr) : new Date()
   const expiry = new Date(purchase)
   expiry.setMonth(expiry.getMonth() + Number(warrantyMonths))
@@ -162,6 +162,96 @@ export function isClaimTransitionAllowed({ fromStatus, toStatus, isAdmin = false
   if (isForwardClaimTransition(from, to)) return { allowed: true, requiresOverride: false }
   if (isAdmin) return { allowed: true, requiresOverride: true }
   return { allowed: false, requiresOverride: false }
+}
+
+export const CUSTOMER_CLAIM_STEPS = [
+  { id: 'in_review', label: 'Diagnostic Intake' },
+  { id: 'approved', label: 'Approved / Ready for Pickup' },
+  { id: 'resolved', label: 'Handover Complete' },
+]
+
+export const DECLINE_REASON_PRESETS = [
+  'Declined: Physical drop or shattered glass outside warranty terms. Paid branch repair is available under our Paid Repair Policy.',
+  'Declined: Water ingress from unsealed cable port or tampering. Eligible for paid bench repair at Quiapo Showroom or Cavite Distribution Hub.',
+  'Declined: Warranty coverage period has expired. Paid repair servicing remains available under our Paid Repair Policy.',
+]
+
+/**
+ * Maps any warranty_claims.status value to the 3-step Customer Portal lifecycle index.
+ * Returns -1 when declined (stepper hidden).
+ */
+export function getCustomerClaimStepIndex(status) {
+  const norm = normalizeClaimStatus(status)
+  if (norm === 'resolved' || norm === 'archived') return 2
+  if (norm === 'approved' || norm === 'ready_for_release') return 1
+  if (norm === 'rejected') return -1
+  return 0
+}
+
+/**
+ * Returns true when transitioning into `toStatus` requires a documented rejection reason.
+ */
+export function requiresDeclineReason(toStatus) {
+  return normalizeClaimStatus(toStatus) === 'rejected'
+}
+
+/**
+ * Validates a claim status transition together with required notes / override reason.
+ */
+export function validateClaimTransitionUpdate({
+  fromStatus,
+  toStatus,
+  isAdmin = false,
+  staffNotes = '',
+  overrideReason = '',
+}) {
+  const from = normalizeClaimStatus(fromStatus)
+  const to = normalizeClaimStatus(toStatus)
+
+  if (from !== to) {
+    const transition = isClaimTransitionAllowed({ fromStatus: from, toStatus: to, isAdmin })
+    if (!transition.allowed) {
+      return {
+        valid: false,
+        code: 'TRANSITION_LOCKED',
+        message: 'Warranty claims can only move forward.',
+        requiresOverride: false,
+      }
+    }
+    if (transition.requiresOverride && !String(overrideReason || '').trim()) {
+      return {
+        valid: false,
+        code: 'OVERRIDE_REASON_REQUIRED',
+        message: 'Enter an override reason before reversing a completed or closed stage.',
+        requiresOverride: true,
+      }
+    }
+    if (requiresDeclineReason(to) && !String(staffNotes || '').trim()) {
+      return {
+        valid: false,
+        code: 'DECLINE_REASON_REQUIRED',
+        message: 'Enter a rejection reason in Technician Notes before declining this claim.',
+        requiresOverride: transition.requiresOverride,
+      }
+    }
+    return {
+      valid: true,
+      code: null,
+      message: '',
+      requiresOverride: transition.requiresOverride,
+    }
+  }
+
+  if (requiresDeclineReason(to) && !String(staffNotes || '').trim()) {
+    return {
+      valid: false,
+      code: 'DECLINE_REASON_REQUIRED',
+      message: 'A declined claim must include a rejection reason in Technician Notes.',
+      requiresOverride: false,
+    }
+  }
+
+  return { valid: true, code: null, message: '', requiresOverride: false }
 }
 
 /**

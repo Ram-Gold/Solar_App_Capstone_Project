@@ -30,7 +30,10 @@ export default function MultiCriteriaMatchModal({ isOpen, onClose, products = []
   const [criteria, setCriteria] = useState(INITIAL_MATCHER_CRITERIA)
   const [inquireTarget, setInquireTarget] = useState(null)
 
-  const sanitizedCriteria = useMemo(() => sanitizeMatcherCriteria(criteria), [criteria])
+  const sanitizedCriteria = useMemo(
+    () => sanitizeMatcherCriteria(criteria, bounds),
+    [criteria, bounds]
+  )
   const safeQuantity = sanitizedCriteria.quantity
 
   const matchResult = useMemo(() => {
@@ -56,12 +59,12 @@ export default function MultiCriteriaMatchModal({ isOpen, onClose, products = []
   }, [products, sanitizedCriteria, safeQuantity, bounds])
 
   const { wattageError, quantityError, budgetError, hasError } =
-    validateMatcherCriteria(criteria)
+    validateMatcherCriteria(criteria, bounds)
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (hasError) return
-    setCriteria((prev) => sanitizeMatcherCriteria(prev))
+    setCriteria((prev) => sanitizeMatcherCriteria(prev, bounds))
     setHasSubmitted(true)
   }
 

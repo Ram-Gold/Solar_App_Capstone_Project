@@ -21,12 +21,12 @@ export default function DirectSpecForm({
   const [inquireTarget, setInquireTarget] = useState(null)
 
   const { wattageError, quantityError, budgetError, hasError } =
-    validateMatcherCriteria(criteria)
+    validateMatcherCriteria(criteria, catalogBounds)
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (hasError) return
-    onCriteriaChange(sanitizeMatcherCriteria(criteria))
+    onCriteriaChange(sanitizeMatcherCriteria(criteria, catalogBounds))
     setHasSubmitted(true)
   }
 
@@ -34,7 +34,7 @@ export default function DirectSpecForm({
     return (
       <>
         <MatchResultsPanel
-          criteria={sanitizeMatcherCriteria(criteria)}
+          criteria={sanitizeMatcherCriteria(criteria, catalogBounds)}
           matchResult={matchResult}
           onAdjustSpecs={() => setHasSubmitted(false)}
           onConsultAssistant={onConsultAssistant}

@@ -68,6 +68,7 @@ describe('Legal Modals Suite', () => {
       expect(screen.getByText(/Privacy of Inquiries and Troubleshooting Requests/i)).toBeDefined()
       expect(screen.getByText(/Data Protection under Republic Act 10173/i)).toBeDefined()
       expect(screen.getByText(/2-Year Warranty and Coverage Guidelines/i)).toBeDefined()
+      expect(screen.getByText(/Broken, physically damaged, or defective solar panels must still be submitted through the Customer Portal's troubleshooting workflow/i)).toBeDefined()
       expect(screen.getByText(/Contact Information & Location/i)).toBeDefined()
     })
 

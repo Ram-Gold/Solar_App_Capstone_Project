@@ -288,4 +288,30 @@ describe('Forwarded UUID Login Enforcement', () => {
       expect(mockAdminSignOut).toHaveBeenCalled()
     })
   })
+
+  it('does NOT show First-Time Account Activation when getCustomerAuthStatus reports found: false', async () => {
+    customerService.getCustomerAuthStatus.mockResolvedValue({
+      found: false,
+      hasPassword: false,
+      email: null,
+      emailConfirmed: false,
+      emailConfirmationStatus: 'unconfirmed'
+    })
+
+    render(
+      <MemoryRouter initialEntries={['/login?token=unknown-or-unverified-uuid-404']}>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+        </Routes>
+      </MemoryRouter>
+    )
+
+    await waitFor(() => {
+      expect(customerService.getCustomerAuthStatus).toHaveBeenCalledWith('unknown-or-unverified-uuid-404')
+    })
+
+    expect(screen.queryByText('First-Time Account Activation')).toBeNull()
+    expect(screen.queryByLabelText(/Confirm Password/i)).toBeNull()
+    expect(screen.getByRole('button', { name: /Sign In to Dashboard/i })).toBeDefined()
+  })
 })

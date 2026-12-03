@@ -1,5 +1,5 @@
 import { supabase, createIsolatedAuthClient } from './supabaseClient'
-import { calculateExpiryDate } from './warrantyUtils'
+import { calculateExpiryDate, requiresDeclineReason } from './warrantyUtils'
 import { getMainProductImage } from './productImageUtils'
 import { notifyOpsUpdated } from './inquiryStatusUtils'
 import {
@@ -72,6 +72,11 @@ export async function provisionCustomerAuthAccount({
 
     if (error) {
       console.warn('Customer Supabase Auth signup note:', error.message)
+      return null
+    }
+
+    // Supabase returns an empty identities array when an account already exists (anti-enumeration)
+    if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
       return null
     }
 
@@ -958,14 +963,41 @@ export async function fetchCustomerPortalData(token) {
   }
 }
 
+export const ALLOWED_FAULT_EVIDENCE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+export const FAULT_EVIDENCE_ACCEPT = ALLOWED_FAULT_EVIDENCE_TYPES.join(',')
+export const MAX_FAULT_EVIDENCE_BYTES = 10 * 1024 * 1024
+export const MIN_FAULT_EVIDENCE_FILES = 1
+export const MAX_FAULT_EVIDENCE_FILES = 4
+
+export function validateFaultEvidenceFile(file) {
+  if (!file) return 'No photo file provided.'
+  const mime = String(file.type || '').toLowerCase()
+  if (!ALLOWED_FAULT_EVIDENCE_TYPES.includes(mime)) {
+    return `File "${file.name || 'attachment'}" is not a supported photo. Upload JPG, PNG, or WebP images only.`
+  }
+  if (typeof file.size === 'number' && file.size > MAX_FAULT_EVIDENCE_BYTES) {
+    return `Photo "${file.name || 'attachment'}" exceeds the 10MB limit.`
+  }
+  return ''
+}
+
 /**
- * Uploads an image or short video file to Supabase Storage `warranty-evidence`.
+ * Uploads a validated Fault Evidence photo (JPG/PNG/WebP, max 10MB) to Supabase Storage `warranty-evidence`.
  */
 export async function uploadEvidenceFile(file) {
-  if (!file) throw new Error('No file provided')
+  const validationError = validateFaultEvidenceFile(file)
+  if (validationError) throw new Error(validationError)
 
-  const fileExt = file.name.split('.').pop()
-  const cleanBase = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9]/g, '_')
+  const mimeToExt = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+  }
+  const rawExt = file.name && file.name.includes('.') ? file.name.split('.').pop().toLowerCase() : ''
+  const fileExt = ['jpg', 'jpeg', 'png', 'webp'].includes(rawExt)
+    ? rawExt
+    : mimeToExt[String(file.type || '').toLowerCase()] || 'jpg'
+  const cleanBase = (file.name || 'photo').replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9]/g, '_') || 'photo'
   const fileName = `evidence_${Date.now()}_${cleanBase}.${fileExt}`
   const filePath = `claims/${fileName}`
 
@@ -973,21 +1005,24 @@ export async function uploadEvidenceFile(file) {
     .from('warranty-evidence')
     .upload(filePath, file, {
       cacheControl: '3600',
-      upsert: false
+      upsert: false,
+      contentType: file.type
     })
 
   if (uploadError) {
-    // If bucket doesn't exist, we fallback to standard product-images bucket or alert
-    console.warn('Storage upload error to warranty-evidence, trying product-images fallback:', uploadError)
-    const { data: fallbackData, error: fallbackErr } = await supabase.storage
-      .from('product-images')
-      .upload(`evidence/${fileName}`, file)
+    if (/bucket.*not found/i.test(uploadError.message || '')) {
+      console.warn('Storage bucket warranty-evidence missing, trying product-images fallback:', uploadError)
+      const { error: fallbackErr } = await supabase.storage
+        .from('product-images')
+        .upload(`evidence/${fileName}`, file, { contentType: file.type })
 
-    if (fallbackErr) throw uploadError
-    const { data: publicUrlData } = supabase.storage
-      .from('product-images')
-      .getPublicUrl(`evidence/${fileName}`)
-    return publicUrlData.publicUrl
+      if (fallbackErr) throw uploadError
+      const { data: publicUrlData } = supabase.storage
+        .from('product-images')
+        .getPublicUrl(`evidence/${fileName}`)
+      return publicUrlData.publicUrl
+    }
+    throw uploadError
   }
 
   const { data: publicUrlData } = supabase.storage
@@ -1011,6 +1046,24 @@ export async function submitWarrantyClaim({
   if (!purchaseId) throw new Error('Purchase selection is required.')
   if (!issueCategory) throw new Error('Issue category is required.')
   if (!description) throw new Error('Description is required.')
+  if (!Array.isArray(mediaUrls)) {
+    throw new Error('At least one Fault Evidence photo (up to 4) is required to submit a warranty claim.')
+  }
+
+  const cleanMediaUrls = mediaUrls
+    .map((u) => (typeof u === 'string' ? u.trim() : ''))
+    .filter((u) => /^https?:\/\/\S+/i.test(u))
+
+  if (
+    mediaUrls.length < MIN_FAULT_EVIDENCE_FILES ||
+    mediaUrls.length > MAX_FAULT_EVIDENCE_FILES
+  ) {
+    throw new Error('At least one Fault Evidence photo (up to 4) is required to submit a warranty claim.')
+  }
+
+  if (cleanMediaUrls.length !== mediaUrls.length) {
+    throw new Error('Each Fault Evidence attachment must be a valid uploaded photo URL.')
+  }
 
   const cleanCategory = sanitizeText(issueCategory, { maxLength: 100 })
   const cleanDescription = sanitizeText(description, { maxLength: 2000, allowMultiline: true })
@@ -1023,7 +1076,7 @@ export async function submitWarrantyClaim({
       p_purchase_id: purchaseId,
       p_category: cleanCategory,
       p_description: cleanDescription,
-      p_media_urls: mediaUrls
+      p_media_urls: cleanMediaUrls
     })
 
     if (!rpcErr && rpcResult?.success) {
@@ -1057,7 +1110,7 @@ export async function submitWarrantyClaim({
       purchase_id: purchaseId,
       issue_category: cleanCategory,
       description: cleanDescription,
-      media_urls: mediaUrls,
+      media_urls: cleanMediaUrls,
       status: 'pending'
     })
     .select('id')
@@ -1126,6 +1179,13 @@ export async function fetchAllWarrantyClaims(statusFilter = 'all') {
  */
 export async function updateClaimStatus(claimId, status, staffNotes = '') {
   try {
+    if (requiresDeclineReason(status) && !String(staffNotes || '').trim()) {
+      return {
+        data: null,
+        error: new Error('A rejection reason is required in Technician Notes before declining a warranty claim.')
+      }
+    }
+
     const { data, error } = await supabase
       .from('warranty_claims')
       .update({
@@ -1370,6 +1430,7 @@ export async function fetchAllCustomers() {
 export async function getCustomerAuthStatus(token) {
   if (!token) {
     return {
+      found: false,
       hasPassword: false,
       email: null,
       emailConfirmed: false,
@@ -1384,11 +1445,21 @@ export async function getCustomerAuthStatus(token) {
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('get_customer_auth_status', {
       p_token: token
     })
-    if (!rpcErr && rpcRes && rpcRes.found) {
+    if (!rpcErr && rpcRes) {
+      if (!rpcRes.found) {
+        return {
+          found: false,
+          hasPassword: false,
+          email: null,
+          emailConfirmed: false,
+          emailConfirmationStatus: 'unconfirmed'
+        }
+      }
       const hasPassword = Boolean(rpcRes.has_password)
       const resolvedEmail = hasPassword ? null : (rpcRes.email || localEmailState?.email || null)
       const isConfirmed = Boolean(rpcRes.email_confirmed || localEmailState?.email_confirmed)
       return {
+        found: true,
         hasPassword,
         email: resolvedEmail,
         emailConfirmed: isConfirmed,
@@ -1407,10 +1478,12 @@ export async function getCustomerAuthStatus(token) {
       .maybeSingle()
 
     if (!custErr && cust) {
+      const hasPassword = Boolean(cust.user_id)
       const resolvedEmail = cust.email || localEmailState?.email || null
       const isConfirmed = Boolean(cust.email_confirmed_at || localEmailState?.email_confirmed)
       return {
-        hasPassword: Boolean(cust.user_id),
+        found: true,
+        hasPassword,
         email: resolvedEmail,
         emailConfirmed: isConfirmed,
         emailConfirmationStatus: isConfirmed ? 'confirmed' : 'awaiting_confirmation'
@@ -1422,6 +1495,7 @@ export async function getCustomerAuthStatus(token) {
 
   if (localEmailState?.email) {
     return {
+      found: false,
       hasPassword: false,
       email: localEmailState.email,
       emailConfirmed: Boolean(localEmailState.email_confirmed),
@@ -1430,6 +1504,7 @@ export async function getCustomerAuthStatus(token) {
   }
 
   return {
+    found: false,
     hasPassword: false,
     email: null,
     emailConfirmed: false,
@@ -1492,7 +1567,7 @@ export async function setCustomerPassword({ token, email, password, currentPassw
       p_access_token: token,
       p_user_id: authUser?.id || null,
       p_email: cleanEmail,
-      p_password: password
+      p_password: authUser?.id ? null : password
     })
 
     if (rpcErr || !rpcRes?.success) {
@@ -1550,6 +1625,20 @@ export async function loginCustomerWithPassword(email, password) {
         .maybeSingle()
 
       if (custRow?.access_token) {
+        if (!custRow.user_id && custRow.id) {
+          try {
+            const { error: linkErr } = await supabase
+              .from('customers')
+              .update({ user_id: supaAuth.user.id })
+              .eq('id', custRow.id)
+              .is('user_id', null)
+            if (!linkErr) {
+              custRow.user_id = supaAuth.user.id
+            }
+          } catch {
+            // ignore best-effort backfill errors
+          }
+        }
         return {
           token: custRow.access_token,
           customer: custRow,
@@ -1792,7 +1881,7 @@ export async function voidCustomerWarranty({ purchaseId, reason = 'Administrativ
 /**
  * Unvoids / reactivates warranty for a specific customer purchase.
  */
-export async function unvoidCustomerWarranty({ purchaseId, warrantyMonths = 12, purchaseDate }) {
+export async function unvoidCustomerWarranty({ purchaseId, warrantyMonths = 24, purchaseDate }) {
   if (!purchaseId) throw new Error('Purchase ID is required.')
 
   const { data, error } = await supabase

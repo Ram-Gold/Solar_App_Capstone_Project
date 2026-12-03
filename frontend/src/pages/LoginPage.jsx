@@ -78,10 +78,11 @@ export default function LoginPage() {
         const authStatus = await getCustomerAuthStatus(forwardedToken)
         if (!mounted) return
 
+        const isFound = authStatus?.found !== false
         let resolvedEmail = authStatus?.email || ''
         const hasPwd = Boolean(authStatus?.hasPassword)
 
-        if (!resolvedEmail) {
+        if (!resolvedEmail && !hasPwd && isFound) {
           try {
             const { data: custRow } = await supabase
               .from('customers')
@@ -98,12 +99,13 @@ export default function LoginPage() {
 
         setForwardedAuth({
           token: forwardedToken,
+          found: isFound,
           hasPassword: hasPwd,
           email: hasPwd ? '' : resolvedEmail
         })
 
         // Only pre-fill email during first-time activation so an existing account's email is never leaked via URL token.
-        if (resolvedEmail && !hasPwd) {
+        if (resolvedEmail && !hasPwd && isFound) {
           setEmail(resolvedEmail)
         }
       } catch (err) {
@@ -127,9 +129,10 @@ export default function LoginPage() {
     setManualTokenLoading(true)
     try {
       const authStatus = await getCustomerAuthStatus(clean)
+      const isFound = authStatus?.found !== false
       const hasPwd = Boolean(authStatus?.hasPassword)
       let resolvedEmail = authStatus?.email || ''
-      if (!resolvedEmail && !hasPwd) {
+      if (!resolvedEmail && !hasPwd && isFound) {
         try {
           const { data: custRow } = await supabase
             .from('customers')
@@ -144,10 +147,11 @@ export default function LoginPage() {
 
       setForwardedAuth({
         token: clean,
+        found: isFound,
         hasPassword: hasPwd,
         email: hasPwd ? '' : resolvedEmail
       })
-      if (resolvedEmail && !hasPwd) setEmail(resolvedEmail)
+      if (resolvedEmail && !hasPwd && isFound) setEmail(resolvedEmail)
       navigate(`/login?token=${encodeURIComponent(clean)}`, { replace: true })
     } catch {
       setError('Could not verify access token.')
@@ -155,6 +159,10 @@ export default function LoginPage() {
       setManualTokenLoading(false)
     }
   }
+
+  const isFirstTimeActivation = Boolean(
+    forwardedToken && forwardedAuth && forwardedAuth.found !== false && !forwardedAuth.hasPassword
+  )
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -167,7 +175,7 @@ export default function LoginPage() {
 
     try {
       // 1. First-time account activation for customer with forwarded token but no password
-      if (forwardedToken && forwardedAuth && !forwardedAuth.hasPassword) {
+      if (isFirstTimeActivation) {
         if (!password || password.length < 8) {
           setError('Password must be at least 8 characters.')
           setLoading(false)
@@ -276,8 +284,6 @@ export default function LoginPage() {
       setLoading(false)
     }
   }
-
-  const isFirstTimeActivation = Boolean(forwardedToken && forwardedAuth && !forwardedAuth.hasPassword)
 
   return (
     <div className="bg-jds-surface font-inter text-jds-on-surface min-h-screen flex flex-col">

@@ -2,17 +2,24 @@ import { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import useModalBehavior from '../hooks/useModalBehavior'
 
+export const WARRANTY_ACK_STORAGE_PREFIX = 'jd_warranty_ack_v2_'
+
 export default function WarrantyTermsModal({
   isOpen,
   onClose,
   onAcknowledge,
+  onDecline,
   isFirstTime = false,
   customerName = ''
 }) {
   const [agreed, setAgreed] = useState(false)
+  const handleClose = () => {
+    setAgreed(false)
+    if (onClose) onClose()
+  }
   const { backdropProps } = useModalBehavior({
     isOpen,
-    onClose: !isFirstTime ? onClose : undefined,
+    onClose: !isFirstTime ? handleClose : undefined,
     closeOnOutsideClick: !isFirstTime,
     closeOnEscape: !isFirstTime,
   })
@@ -20,10 +27,19 @@ export default function WarrantyTermsModal({
   if (!isOpen) return null
 
   const handleConfirm = () => {
+    if (!agreed) return
+    setAgreed(false)
     if (onAcknowledge) {
       onAcknowledge()
     } else if (onClose) {
       onClose()
+    }
+  }
+
+  const handleDecline = () => {
+    setAgreed(false)
+    if (onDecline) {
+      onDecline()
     }
   }
 
@@ -48,20 +64,20 @@ export default function WarrantyTermsModal({
           <div className="p-6 border-b border-jds-outline-variant/30 flex items-start justify-between gap-4 shrink-0">
             <div className="space-y-1">
               <span className="text-[11px] uppercase tracking-wider font-semibold text-jds-on-surface-variant/80 block">
-                Terms of Service • 24 Months (2 Years)
+                Terms &amp; Policy · 24 Months (2 Years)
               </span>
               <h2 id="warranty-terms-title" className="text-lg md:text-xl font-bold text-jds-on-surface tracking-tight">
-                2-Year Solar Warranty & Disqualification Notice
+                Warranty Terms &amp; Paid Repair Policy
               </h2>
               <p className="text-xs text-jds-on-surface-variant">
-                {customerName ? `Account Holder: ${customerName} • ` : ''}JD-Foz Solar Products Trading Quiapo & Cavite Technical Hub
+                {customerName ? `Account Holder: ${customerName} · ` : ''}Quiapo Showroom (Manila) &amp; Cavite Distribution Hub
               </p>
             </div>
 
             {!isFirstTime && onClose && (
               <button
                 type="button"
-                onClick={onClose}
+                onClick={handleClose}
                 className="px-2.5 py-1 text-xs text-jds-on-surface-variant hover:text-jds-on-surface hover:bg-jds-surface-container rounded transition-colors cursor-pointer"
                 aria-label="Close"
               >
@@ -76,10 +92,10 @@ export default function WarrantyTermsModal({
             {isFirstTime && (
               <div className="p-4 rounded-lg bg-jds-surface-container/40 border border-jds-outline-variant/30 text-jds-on-surface space-y-1">
                 <span className="font-semibold text-xs uppercase tracking-wider block">
-                  First-Time Portal Access Acknowledgment
+                  First-Time Customer Portal Acknowledgment
                 </span>
                 <p className="text-xs leading-relaxed text-jds-on-surface-variant">
-                  Please review our 24-month warranty terms and equipment handling conditions before accessing your customer dashboard.
+                  Please review our 24-month warranty coverage, damage disqualifications, and Paid Repair Policy before accessing your Customer Portal.
                 </p>
               </div>
             )}
@@ -113,7 +129,7 @@ export default function WarrantyTermsModal({
             {/* Clause 3: Critical Disqualification & Carelessness Warning */}
             <div className="space-y-1.5 border-b border-jds-outline-variant/20 pb-4">
               <h3 className="text-sm font-bold text-jds-on-surface">
-                3. Disqualified Conditions & Damage Exclusions
+                3. Disqualified Conditions &amp; Damage Exclusions
               </h3>
               <p className="text-xs text-jds-on-surface-variant leading-relaxed">
                 The manufacturer warranty strictly covers technical and factory malfunctions. The following occurrences are classified as external trauma, customer carelessness, or operational negligence, and disqualify the unit from free replacement:
@@ -126,19 +142,25 @@ export default function WarrantyTermsModal({
               </ul>
             </div>
 
-            {/* Clause 4: Non-Warranty Bench Servicing */}
+            {/* Clause 4: Paid Repair Policy */}
             <div className="space-y-1.5">
               <h3 className="text-sm font-bold text-jds-on-surface">
-                4. Local After-Sales Bench Servicing
+                4. Paid Repair Policy for Disqualified &amp; Out-of-Warranty Units
               </h3>
               <p className="text-xs text-jds-on-surface-variant leading-relaxed">
-                If a unit is disqualified due to accidental damage or has completed its warranty term, JD Solar continues to provide bench diagnostic evaluation, technical troubleshooting, and replacement hardware components (replacement glass, lithium cells, LED arrays) at cost at our Quiapo Showroom and Cavite Logistics Hub.
+                Units disqualified due to customer-caused damage, mishandling, voided warranty status, or expired coverage are excluded from free replacement and are serviced under JD Solar&apos;s Paid Repair Policy:
               </p>
+              <ul className="list-disc pl-5 space-y-1 text-xs text-jds-on-surface-variant mt-2">
+                <li>Required Troubleshooting Intake: Broken, physically damaged, or defective solar panels must still be submitted through the Customer Portal&apos;s troubleshooting workflow to formally notify JD Solar staff and administrators before branch evaluation.</li>
+                <li>Bench Evaluation &amp; Diagnostics: Technicians inspect the damaged unit at our Quiapo Showroom (Manila) or Cavite Distribution Hub to isolate faulty components.</li>
+                <li>Chargeable Parts &amp; Labor: Replacement components (tempered solar glass, lithium cells, LED arrays, controllers, or cabling) and bench repair labor incur repair fees billed to the customer.</li>
+                <li>Branch Quote Approval Before Work: Our Showroom Branch provides a repair quote for your approval before any paid repair or part replacement proceeds.</li>
+              </ul>
             </div>
           </div>
 
           {/* Footer & Acknowledgment Gate */}
-          <div className="p-4 border-t border-jds-outline-variant/30 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 shrink-0">
+          <div className="p-4 border-t border-jds-outline-variant/30 flex flex-col gap-3.5 shrink-0">
             {isFirstTime ? (
               <label className="flex items-start gap-2.5 cursor-pointer select-none">
                 <input
@@ -148,23 +170,33 @@ export default function WarrantyTermsModal({
                   className="mt-0.5 h-4 w-4 rounded border-jds-outline text-jds-primary focus:ring-0 cursor-pointer shrink-0"
                 />
                 <span className="text-xs text-jds-on-surface leading-snug">
-                  I have read, understood, and accept the 2-Year Solar Warranty Terms, 1-time replacement entitlement, and damage disqualification conditions.
+                  I accept the 24-Month Warranty Terms and the Paid Repair Policy for customer-caused damage.
                 </span>
               </label>
             ) : (
               <span className="text-xs text-jds-on-surface-variant">
-                Warranty terms are active and registered to your customer profile.
+                Warranty terms and Paid Repair Policy apply to your registered equipment.
               </span>
             )}
 
-            <div className="flex items-center justify-end gap-2.5 shrink-0">
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
               {!isFirstTime && onClose && (
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="px-4 py-2 rounded-lg border border-jds-outline-variant/50 text-xs font-semibold text-jds-on-surface hover:bg-jds-surface-container transition-colors cursor-pointer"
                 >
                   Close
+                </button>
+              )}
+
+              {isFirstTime && onDecline && (
+                <button
+                  type="button"
+                  onClick={handleDecline}
+                  className="w-full sm:w-auto px-3.5 py-2 rounded-lg text-xs font-medium text-jds-on-surface-variant hover:text-jds-on-surface hover:bg-jds-surface-container/60 transition-colors cursor-pointer"
+                >
+                  Decline &amp; Sign Out
                 </button>
               )}
 
@@ -175,7 +207,7 @@ export default function WarrantyTermsModal({
                   onClick={handleConfirm}
                   className="w-full sm:w-auto px-5 py-2 rounded-lg bg-jds-on-surface text-jds-surface text-xs font-semibold hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                 >
-                  Acknowledge & Access Dashboard
+                  Access Portal
                 </button>
               )}
             </div>

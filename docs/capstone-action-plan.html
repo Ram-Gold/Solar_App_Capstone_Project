@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JD Solar Capstone — Plain-English Revision &amp; Alignment Guide</title>
+  <style>
+    :root {
+      --bg: #f7f6f2;
+      --surface: #ffffff;
+      --surface-soft: #f2f0ea;
+      --ink: #1b1c1e;
+      --muted: #5a5f66;
+      --line: #e4e1d8;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --accent-ink: #78350f;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --ok: #166534;
+      --ok-soft: #dcfce7;
+      --info: #1d4ed8;
+      --info-soft: #dbeafe;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(27, 28, 30, 0.05);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+
+    /* Header */
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 28px 30px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 32px);
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 78ch;
+    }
+
+    .hero-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .stat-box {
+      background: var(--surface-soft);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Sticky toolbar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(247, 246, 242, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--line);
+      padding: 12px 0;
+      margin-bottom: 24px;
+    }
+
+    .toolbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .tab-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .tab-btn.active {
+      background: var(--ink);
+      color: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .toolbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .progress-pill {
+      font-size: 13px;
+      font-weight: 700;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .action-btn {
+      appearance: none;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .action-btn:hover {
+      background: var(--surface-soft);
+    }
+
+    /* Callout / Verdict Banner */
+    .verdict-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+      margin-bottom: 26px;
+    }
+
+    .verdict-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+    }
+
+    .verdict-card.highlight {
+      border-left: 5px solid var(--accent);
+    }
+
+    .verdict-card.sync {
+      border-left: 5px solid var(--info);
+    }
+
+    .verdict-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      line-height: 1.3;
+    }
+
+    .verdict-card p {
+      margin: 0 0 10px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .verdict-card p:last-child { margin-bottom: 0; }
+
+    .flow-steps {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .flow-chip {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .flow-arrow {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    /* Section */
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 22px;
+    }
+
+    .section.hidden {
+      display: none;
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 16px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: -0.01em;
+    }
+
+    .section-desc {
+      margin: 4px 0 0;
+      font-size: 14px;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+    .badge-amber { background: var(--accent-soft); color: var(--accent-ink); }
+    .badge-green { background: var(--ok-soft); color: var(--ok); }
+    .badge-blue { background: var(--info-soft); color: var(--info); }
+    .badge-gray { background: var(--surface-soft); color: var(--muted); }
+
+    /* Task Cards */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .task {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 16px 18px;
+      background: #fcfcfa;
+      display: grid;
+      grid-template-columns: 24px 1fr;
+      gap: 14px;
+      align-items: start;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    .task.done {
+      opacity: 0.62;
+      background: #f5f8f5;
+      border-color: #cde3d3;
+    }
+
+    .task.done .task-title {
+      text-decoration: line-through;
+    }
+
+    .task input[type="checkbox"] {
+      width: 19px;
+      height: 19px;
+      margin-top: 2px;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    .task-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .task-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .task-where {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      padding: 2px 8px;
+      border-radius: 6px;
+    }
+
+    .task-body {
+      font-size: 14px;
+      color: #32363b;
+      margin: 0 0 10px;
+    }
+
+    .compare {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .compare-box {
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .compare-box strong {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 3px;
+    }
+
+    .compare-now {
+      background: #fff5f5;
+      border: 1px solid #fecaca;
+      color: #7f1d1d;
+    }
+
+    .compare-fix {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      color: #14532d;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-top: 12px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+
+    th, td {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-soft);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .note-box {
+      background: var(--surface-soft);
+      border-left: 4px solid var(--ink);
+      border-radius: 8px;
+      padding: 13px 16px;
+      font-size: 14px;
+      margin-top: 16px;
+      color: #2f3338;
+    }
+
+    .note-box.warn {
+      background: #fffbeb;
+      border-left-color: var(--accent);
+      color: #78350f;
+    }
+
+    /* Order list */
+    .order-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .order-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 15px;
+    }
+
+    .order-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .order-card h3 {
+      margin: 0 0 4px;
+      font-size: 15px;
+    }
+
+    .order-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    @media print {
+      .toolbar, .action-btn { display: none !important; }
+      body { background: #fff; }
+      .section, .hero, .verdict-card { box-shadow: none; break-inside: avoid; }
+      .section.hidden { display: block !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="toolbar">
+    <div class="toolbar-inner">
+      <div class="tabs" role="tablist" aria-label="Filter action items">
+        <button class="tab-btn active" data-filter="all">Show Everything</button>
+        <button class="tab-btn" data-filter="capiral">Sir Capiral First</button>
+        <button class="tab-btn" data-filter="website">Website Changes</button>
+        <button class="tab-btn" data-filter="dfd">DFD Changes</button>
+        <button class="tab-btn" data-filter="paper">Paper Changes</button>
+        <button class="tab-btn" data-filter="matrix">Matrix Changes</button>
+      </div>
+      <div class="toolbar-actions">
+        <span class="progress-pill" id="progressText">0 of 0 done</span>
+        <button class="action-btn" id="resetBtn" type="button">Reset Checks</button>
+        <button class="action-btn" onclick="window.print()" type="button">Print / Save PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <!-- HERO -->
+    <header class="hero">
+      <span class="eyebrow">JD Solar Capstone 2 — Alignment Plan</span>
+      <h1>What We Need to Change So Everything Matches</h1>
+      <p>
+        This is a plain-English checklist comparing your four capstone pieces:
+        <strong>(1) the Website</strong>, <strong>(2) the Updated DFD</strong>,
+        <strong>(3) the Capstone Paper</strong>, and <strong>(4) the Revision Matrix</strong>.
+        Tick off each box as your team finishes it — your progress saves automatically in this browser.
+      </p>
+
+      <div class="hero-meta">
+        <div class="stat-box">
+          <div class="stat-label">Should We Remake the DFD?</div>
+          <div class="stat-value" style="color: var(--ok);">No — Just 5 Quick Edits</div>
+          <div class="stat-sub">Keep your new red rejection arrows; edit labels in place</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Priority Target: Sir Capiral</div>
+          <div class="stat-value" style="color: var(--accent);">1 Done, 1 Needs Work</div>
+          <div class="stat-sub">User-input Matcher is ready; Charges Policy needs strengthening</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Biggest Hidden Trap</div>
+          <div class="stat-value" style="color: var(--danger);">3 Leftover Mismatches</div>
+          <div class="stat-sub">Matrix typo, "Approved for Release" still on customer portal, 12 vs 24 mo warranty</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Best Order of Work</div>
+          <div class="stat-value">App &rarr; DFD &rarr; Paper &rarr; Matrix</div>
+          <div class="stat-sub">Fix the website first, then finalize text &amp; page numbers</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- BIG ANSWERS -->
+    <div class="verdict-grid">
+      <div class="verdict-card highlight">
+        <h2>Direct Answer: Should We Remake the DFD?</h2>
+        <p>
+          <strong>No. Do not start over from scratch.</strong> Your updated DFD already gets the most important new flow right — showing that staff and admin can approve or reject a warranty claim with a reason, and that a rejected claim cannot be resubmitted.
+        </p>
+        <p>
+          However, your DFD still has <strong>5 leftover details</strong> from an older version of the project (like a log box that does not exist, a label saying Admin edits system rules, and old "survey answers" wording). Because your DFD HTML file lets you double-click any label to edit it, you can fix it in about 10 minutes instead of redrawing the whole thing.
+        </p>
+      </div>
+
+      <div class="verdict-card sync">
+        <h2>How All 4 Sources Should Talk to Each Other</h2>
+        <p>
+          Your goal is simple: if a panelist reads a sentence in the <strong>Revision Matrix</strong>, flips to that page in the <strong>Paper</strong>, checks the <strong>DFD</strong>, and clicks the live <strong>Website</strong>, all four must tell the exact same story.
+        </p>
+        <div class="flow-steps">
+          <span class="flow-chip">1. Fix Website to Match Promises</span>
+          <span class="flow-arrow">&rarr;</span>
+          <span class="flow-chip">2. Tweak 5 Labels in DFD</span>
+          <span class="flow-arrow">&rarr;</span>
+          <span class="flow-chip">3. Clean Up Paper Contradictions</span>
+          <span class="flow-arrow">&rarr;</span>
+          <span class="flow-chip">4. Fix Matrix &amp; Add Page Numbers</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: SIR CAPIRAL -->
+    <section class="section" data-category="capiral">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">1. Priority Target: Mr. Jay Vee L. Capiral</h2>
+          <p class="section-desc">
+            Here is the exact status of Sir Capiral's two recommendations so there are zero surprises when he checks the live system and manuscript.
+          </p>
+        </div>
+        <span class="badge badge-amber">Highest Priority</span>
+      </div>
+
+      <div class="table-wrap" style="margin-bottom: 18px;">
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 24%;">Sir Capiral's Feedback</th>
+              <th style="width: 18%;">Current Status</th>
+              <th>What Happens If He Checks Today</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. "Product matcher should be user input"</strong></td>
+              <td><span class="badge badge-green">Mostly Ready</span></td>
+              <td>
+                The Product Matcher page and quick-match popup have <strong>zero sliders</strong> — customers type wattage, quantity, and exact budget.
+                <strong>Watch out:</strong> (a) the Product Catalog sidebar on the Browse page still has a budget slider, (b) older paragraphs in the Paper still call the matcher a "button-driven survey" or "Match Wizard", and (c) the DFD still says "survey answers".
+              </td>
+            </tr>
+            <tr>
+              <td><strong>2. "Implement the charges policy about client defect solar products"</strong></td>
+              <td><span class="badge badge-red">Needs Strengthening</span></td>
+              <td>
+                The Matrix and Paper promise that customers must <strong>accept repair fees</strong> for mishandled/customer-damaged solar units, and that Step 5 of Diagnostics shows a <strong>Repair-Charges Notice</strong>.
+                Right now in the live website: the first-time checkbox does <em>not</em> mention repair fees (only "at cost" inside paragraph 4), Step 5 of Diagnostics hides the charges verdict, the File Warranty Claim form does not mention repair fees or ask for a checkbox, and the DFD does not mention the charges policy at all.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="task-list">
+        <label class="task" data-id="cap-1">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Make the Repair-Fee Policy crystal clear in the Customer Portal first-time popup</span>
+              <span class="badge badge-red">Must Fix (Website)</span>
+              <span class="task-where">Customer Portal &rarr; Warranty Terms Popup</span>
+            </div>
+            <p class="task-body">
+              Update the policy text and the required checkbox so customers explicitly agree that <strong>customer-caused defects (drops, cracked glass, tampering, unsealed cables) are disqualified from free replacement and carry paid repair/parts charges</strong>. Save their agreement permanently in the customer's record so it does not reset if they switch phones or clear browser history.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="cap-2">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Show the Repair-Charges Warning and Fault Summary directly on Diagnostic Step 5</span>
+              <span class="badge badge-red">Must Fix (Website)</span>
+              <span class="task-where">Customer Portal &rarr; Troubleshooting Step 5</span>
+            </div>
+            <p class="task-body">
+              Your paper claims Step 5 (Diagnostic Verdict) displays the Fault Code, 4-part check summary, and a Repair-Charges Notice. Right now, the website calculates those in the background but does not display them on Step 5 — they only show up as plain text if the user clicks "File Warranty Claim". Display them visibly right on Step 5, and polish the warning text so it sounds formal and professional (remove the casual phrase "you already know that").
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="cap-3">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Add a Repair-Fee Notice &amp; Agreement Checkbox to the File Warranty Claim form</span>
+              <span class="badge badge-red">Must Fix (Website)</span>
+              <span class="task-where">Customer Portal &rarr; File Warranty Claim Tab</span>
+            </div>
+            <p class="task-body">
+              If a customer skips the troubleshooting steps and clicks "File Claim" directly, they currently see no mention of paid repair charges. Add a short policy box and a required checkbox stating that if store inspection finds customer mishandling or physical damage, free replacement is void and repair fees apply.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="cap-4">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Optional Safeguard: Replace the Budget Slider on the Product Catalog page with a typed box</span>
+              <span class="badge badge-amber">Recommended (Website)</span>
+              <span class="task-where">Browse Catalog Sidebar</span>
+            </div>
+            <p class="task-body">
+              Sir Capiral's comment was specifically about the Product Matcher (which already has zero sliders). Still, the Browse Catalog sidebar currently keeps one Target Budget slider. Swapping that slider for a simple typed peso box guarantees there are zero sliders anywhere on customer-facing pages if he browses around.
+            </p>
+          </div>
+        </label>
+      </div>
+    </section>
+
+    <!-- SECTION 2: WEBSITE CHANGES -->
+    <section class="section" data-category="website">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">2. Website Changes (So the App Matches Your Updated DFD &amp; Panelists)</h2>
+          <p class="section-desc">
+            Aside from Sir Capiral's charges policy above, these 4 website updates make the live software truthfully match your new DFD rejection flows, Ms. Tejano's wording change, and your 2-year warranty terms.
+          </p>
+        </div>
+        <span class="badge badge-blue">Software Updates</span>
+      </div>
+
+      <div class="task-list">
+        <label class="task" data-id="web-1">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Remove the last leftover "Approved for Release" label on the Customer Portal</span>
+              <span class="badge badge-red">Must Fix (Ms. Tejano)</span>
+              <span class="task-where">Customer Portal &rarr; Service Claims Tab</span>
+            </div>
+            <p class="task-body">
+              You already renamed "Approved for Release" inside the Staff and Admin boards, which is great. However, on the Customer Portal's 3-step progress bar, Step 2 still says <strong>"Approved for Release"</strong>. Change it to <strong>"Approved / Ready for Pickup"</strong> so the old phrase is 100% gone everywhere.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="web-2">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Require Staff/Admin to enter a Reason before Declining a Warranty Claim</span>
+              <span class="badge badge-red">Must Fix (Matches New DFD)</span>
+              <span class="task-where">Staff &amp; Admin &rarr; Warranty Claims Board</span>
+            </div>
+            <p class="task-body">
+              Your updated DFD shows Staff/Admin sending <strong>"claim decision (approve / reject + reason)"</strong>. Right now, the website lets staff drag or move a claim to "Declined" without typing any reason! Make the reason note mandatory when declining, and add a quick-fill button that mentions paid branch repair servicing for customer-damaged units.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="web-3">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Show a clear "Rejected — Cannot Resubmit" &amp; Paid-Repair Notice on Declined Claim Cards</span>
+              <span class="badge badge-red">Must Fix (Matches New DFD)</span>
+              <span class="task-where">Customer Portal &rarr; Service Claims Tab</span>
+            </div>
+            <p class="task-body">
+              Your updated DFD shows the customer receiving <strong>"claim rejected notice (reason, cannot resubmit)"</strong>. Right now, a declined claim card shows the technician's note (if any), but does not explain that the unit cannot file another warranty claim or that paid repair is available at Quiapo and Cavite. Add a clear red/amber notice box right inside declined claim cards.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="web-4">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix the 12-Month vs. 24-Month Warranty Contradiction</span>
+              <span class="badge badge-amber">Important</span>
+              <span class="task-where">Database Default &amp; Register Sale Screen</span>
+            </div>
+            <p class="task-body">
+              Right now, your Terms of Service, Warranty Terms modal, and Chatbot all promise a <strong>24-Month (2-Year) Warranty</strong> — yet all 101 products in the live database are set to <strong>12 months</strong>. Because of that, every time staff records a new walk-in sale, the form auto-fills 12 months instead of 24! Pick one standard (recommended: update all products and default warranty length to <strong>24 months</strong> so it matches your 2-year warranty policy).
+            </p>
+          </div>
+        </label>
+      </div>
+    </section>
+
+    <!-- SECTION 3: DFD CHANGES -->
+    <section class="section" data-category="dfd">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">3. DFD Level 0 Changes (5 Quick Edits — No Full Remake Needed)</h2>
+          <p class="section-desc">
+            Keep your current DFD HTML diagram and all 5 of your new red claim-rejection arrows. Just make these 5 targeted edits so your diagram agrees with the live system, Sir Capiral's changes, and Chapter 4 of your paper.
+          </p>
+        </div>
+        <span class="badge badge-green">Edit Existing File</span>
+      </div>
+
+      <div class="task-list">
+        <label class="task" data-id="dfd-1">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Update the Product Matcher input arrow (Customer &rarr; Process 1.0)</span>
+              <span class="badge badge-red">Matches Sir Capiral</span>
+              <span class="task-where">Arrow: Customer &rarr; 1.0</span>
+            </div>
+            <div class="compare">
+              <div class="compare-box compare-now">
+                <strong>What It Says Now (Contradicts System)</strong>
+                "survey answers, typed inquiry"
+              </div>
+              <div class="compare-box compare-fix">
+                <strong>Change It To</strong>
+                "wattage, quantity, budget, criteria, typed inquiry"
+              </div>
+            </div>
+          </div>
+        </label>
+
+        <label class="task" data-id="dfd-2">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Remove Data Store D2 (Product Matching Logs) and its 2 arrows</span>
+              <span class="badge badge-red">Fixes Direct Contradiction</span>
+              <span class="task-where">Green Box: D2</span>
+            </div>
+            <p class="task-body">
+              Your own Paper (Chapter 1.4.2 Delimitation) and Terms of Service explicitly state that product matching runs only in the customer's browser and is <strong>not saved in a database table</strong>. Leaving D2 in the DFD directly contradicts both the Paper and the live database. Delete box D2 and its two arrows ("matching log" and "matching logs").
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="dfd-3">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Remove the word "rule" from Admin updates (Admin &rarr; Process 4.0)</span>
+              <span class="badge badge-red">Fixes Direct Contradiction</span>
+              <span class="task-where">Arrow: Admin &rarr; 4.0</span>
+            </div>
+            <div class="compare">
+              <div class="compare-box compare-now">
+                <strong>What It Says Now (Contradicts Paper 1.4.2 &amp; App)</strong>
+                "product, rule &amp; record updates"
+              </div>
+              <div class="compare-box compare-fix">
+                <strong>Change It To</strong>
+                "product, stock &amp; record updates"
+              </div>
+            </div>
+            <p class="task-body" style="margin-top: 8px; margin-bottom: 0;">
+              Your Paper (Chapter 1.4.2) states that Admins cannot edit matching rules or diagnostic rules from the admin panel — a developer must change them in code. Removing "rule" eliminates that contradiction.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="dfd-4">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Include Sir Capiral's Repair-Fee Policy in the Customer &harr; Process 3.0 arrows</span>
+              <span class="badge badge-amber">Links DFD to Sir Capiral</span>
+              <span class="task-where">Arrows: Customer &harr; 3.0</span>
+            </div>
+            <div class="compare">
+              <div class="compare-box compare-now">
+                <strong>What It Says Now</strong>
+                Customer &rarr; 3.0: "terms agreement, details, symptoms"<br>
+                3.0 &rarr; Customer (red): "claim rejected notice (reason, cannot resubmit)"
+              </div>
+              <div class="compare-box compare-fix">
+                <strong>Change It To</strong>
+                Customer &rarr; 3.0: "warranty &amp; repair-fee agreement, details, symptoms, fault photos"<br>
+                3.0 &rarr; Customer (red): "claim rejected notice (reason, paid repair option, cannot resubmit)"
+              </div>
+            </div>
+          </div>
+        </label>
+
+        <label class="task" data-id="dfd-5">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Align the remaining Data Store names with the actual tables in Paper Chapter 4.3.5</span>
+              <span class="badge badge-amber">Prevents Panelist Confusion</span>
+              <span class="task-where">Green Boxes D1–D8</span>
+            </div>
+            <p class="task-body">
+              Right now, the DFD calls stores "Orders &amp; Order Items", "Fault Diagnostics", "Inquiry Logs", and "Profiles", while your Paper's Data Dictionary (just 2 pages later!) calls them <strong>Quote Tickets</strong>, <strong>Warranty Claims</strong>, <strong>Customer Purchases</strong>, and <strong>Admins / Staff</strong> — and online quote requests (Process 2.0) go into <strong>Quote Tickets</strong>, not directly into Customers (Customers are registered in-store by Staff in Process 4.0). Rename the DFD boxes so the diagram and Data Dictionary use the same clean names:
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Old DFD Box</th>
+                    <th>Recommended Updated Name</th>
+                    <th>Why</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr><td>D1 Products</td><td><strong>D1 Products &amp; Categories</strong></td><td>Matches catalog and categories tables.</td></tr>
+                  <tr><td>D2 Product Matching Logs</td><td><em>Remove completely</em></td><td>Matching runs locally in the browser; never saved to DB.</td></tr>
+                  <tr><td>D3 Orders &amp; Order Items</td><td><strong>D2 Quote Tickets &amp; Orders</strong></td><td>O2O requests save as Quote Tickets; no separate Order Items table exists.</td></tr>
+                  <tr><td>D4 Customers</td><td><strong>D3 Customers</strong></td><td>Remove the arrow from 2.0 &rarr; Customers; Staff registers customers via 4.0 (POS Sale).</td></tr>
+                  <tr><td>D5 Customer Products</td><td><strong>D4 Customer Purchases</strong></td><td>Matches the exact table name in your Data Dictionary.</td></tr>
+                  <tr><td>D6 Fault Diagnostics</td><td><strong>D5 Warranty Claims</strong></td><td>Self-checks run in browser; filed claims + diagnostic reports save in Warranty Claims.</td></tr>
+                  <tr><td>D7 Inquiry Logs</td><td><em>Merge into D2 Quote Tickets &amp; D5 Warranty Claims</em></td><td>There is no separate Inquiry Logs table in the live database.</td></tr>
+                  <tr><td>D8 Profiles (Admin/Staff)</td><td><strong>D6 Admin &amp; Staff Accounts</strong></td><td>Matches your Admins and Staff tables.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </label>
+      </div>
+
+      <div class="note-box warn">
+        <strong>Shortcut Option if Short on Time:</strong> At minimum, you MUST do <strong>Edits 1, 2, 3, and 4</strong> (changing the text labels and removing D2). If you want the cleanest possible defense with zero schema questions, do <strong>Edit 5</strong> too and update Paper Table 1 right beside it.
+      </div>
+    </section>
+
+    <!-- SECTION 4: PAPER CHANGES -->
+    <section class="section" data-category="paper">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">4. Capstone Paper Changes (So the Manuscript Matches the System &amp; DFD)</h2>
+          <p class="section-desc">
+            Every contradiction, outdated description, and accidental copy-paste error currently inside your paper — grouped from critical panelist blockers down to quick editorial fixes.
+          </p>
+        </div>
+        <span class="badge badge-red">Must Update Manuscript</span>
+      </div>
+
+      <div class="task-list">
+        <label class="task" data-id="pap-1">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Delete the leftover "Approved for Release" bullet in Chapter 5.1.2</span>
+              <span class="badge badge-red">Critical Contradiction</span>
+              <span class="task-where">Paper Ch. 5.1.2 (Figure 35 — Kanban Warranty Triage)</span>
+            </div>
+            <p class="task-body">
+              Right now, the paper has two consecutive bullets that contradict each other: one bullet still describes <em>"Approved for Release"</em>, and the very next bullet says <em>"Approved for Repair / Replacement and Ready for Release / Pickup: Replaces the earlier 'Approved for Release' label"</em>. Delete the old bullet so only the 6 real stages remain.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-2">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix the copy-pasted Reliability score in Table 19 (4.64 &rarr; 4.50)</span>
+              <span class="badge badge-red">Critical Math Error</span>
+              <span class="task-where">Paper Ch. 5.2.5 &rarr; Table 19</span>
+            </div>
+            <p class="task-body">
+              Table 19 currently prints <strong>4.64</strong> as the Criteria Weighted Mean for Reliability (accidentally copied from Table 18 above it). The real average of its 5 rows (4.45, 4.60, 4.38, 4.49, 4.57) is <strong>4.50</strong> — which is what Table 23 and Chapter 6.1 already report. Change Table 19's bottom number from 4.64 to <strong>4.50</strong>.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-3">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Rewrite Chapter 4.3.3 (DFD Explanation &amp; Table 1) to match your updated DFD</span>
+              <span class="badge badge-red">Critical DFD Mismatch</span>
+              <span class="task-where">Paper Ch. 4.3.3 &rarr; Figure 6 &amp; Table 1</span>
+            </div>
+            <p class="task-body">
+              Three issues here: (1) The text says "nine data stores" and lists <strong>D2 Product Matching Logs</strong> and <strong>D9 Email Confirmation Queue</strong>, neither of which exists in your DFD HTML or live database (email confirmation status is simply saved inside the Customers table). (2) Replace Figure 6 with your newly updated DFD PNG. (3) Add a clear sentence under Process 3.0 and 4.0 explaining the new <strong>claim rejection with reason, paid repair option, and one-time claim limit (cannot resubmit)</strong> so the paper prose talks directly to your red DFD arrows!
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-4">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Replace leftover "button-driven survey" and "Match Wizard" wording with "user-input Product Matcher"</span>
+              <span class="badge badge-red">Matches Sir Capiral</span>
+              <span class="task-where">Paper Ch. 1 Intro, Ch. 2, Table 13 (IT-02), Table 14 (ST-02), Ch. 6.1</span>
+            </div>
+            <p class="task-body">
+              You updated Chapter 1.2 and Chapter 5 to describe the new user-input Product Matcher, but Chapters 1 (opening paragraph), 2, 4 (IT-02 and ST-02), and 6.1 still call it a "button-driven survey" or "Match Wizard". Search the whole document for "button-driven survey", "button survey", and "match wizard" (when referring to Product Matching — note that Fault Diagnostics IS still guided/button-based!) and update those to "user-input Product Matcher".
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-5">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Remove the false claim that Admins update electricity tariffs in the Admin Panel</span>
+              <span class="badge badge-red">Self-Contradiction</span>
+              <span class="task-where">Paper Ch. 6.3 (Management Recommendations) &amp; Ch. 5.3.3</span>
+            </div>
+            <p class="task-body">
+              Chapter 1.4.2 (Delimitation) correctly states that administrators <em>cannot</em> update matching rules, diagnostic rules, or electricity costs from the admin panel. Yet Chapter 6.3 tells JD Solar staff to <em>"regularly update electricity tariff parameters in the administrative panel"</em>. Remove "electricity tariff parameters" from Chapter 6.3 (keep pricing and stock quantities only), and clarify in Chapter 5.3.3 that configuration values are adjusted by developers in the code rather than in the admin UI.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-6">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Change "Photo and video" to "Photos only (1 to 4 photos)" for Warranty Claims</span>
+              <span class="badge badge-amber">Matches Live System</span>
+              <span class="task-where">Paper Table 9 (Warranty Claims) &amp; Ch. 5.1.1 (Service Claims Feed)</span>
+            </div>
+            <p class="task-body">
+              The live system strictly requires <strong>1 to 4 uploaded photos only</strong> (JPG, PNG, or WebP) and blocks video uploads. Update Table 9 and Chapter 5.1.1 to say "required photo evidence (1 to 4 photos)" instead of "photo and video", and update Table 9's data type for <code>media_urls</code> from <code>json</code> to <code>text array</code>.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-7">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Update Chapter 4.3.5 Data Dictionary so it matches all live database tables</span>
+              <span class="badge badge-amber">Matches Live Database</span>
+              <span class="task-where">Paper Ch. 4.3.5 (Tables 6, 8, 9, and missing tables)</span>
+            </div>
+            <p class="task-body">
+              Add the two live tables that are currently missing from Chapter 4.3.5: <strong>Orders</strong> (which you already show in Figure 23!) and <strong>Inquiry Rate Limits</strong> (which enforces the 3-inquiries-per-hour anti-spam limit). Also add the product archiving fields to Table 6, and update the default warranty duration in Tables 6 and 8 to <strong>24 months</strong> once you update the database.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-8">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix Unit Test Table 12 (UT-02 and UT-06) so it reflects real modules</span>
+              <span class="badge badge-amber">Accuracy Check</span>
+              <span class="task-where">Paper Ch. 4.4.1 &rarr; Table 12</span>
+            </div>
+            <p class="task-body">
+              In UT-06, the table claims the <em>Fault Diagnostic Engine</em> matches the Tagalog phrase "ayaw bumukas sa gabi" — in reality, typed keyword matching belongs to the <strong>JD Solar Assistant FAQ Chatbot</strong>, while the Fault Diagnostic Engine is guided multiple-choice. Change UT-06's target module to the FAQ Assistant (or replace it with a real diagnostic symptom test). Also update UT-02's function name from <code>scoreProduct</code> to <code>evaluateProductMatch</code>.
+            </p>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-9">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix small system-description mismatches across Chapters 1 and 5</span>
+              <span class="badge badge-amber">Accuracy Check</span>
+              <span class="task-where">Paper Sec. 1.2, 1.6, 5.1.1, 5.1.2</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Where in Paper</th>
+                    <th>What It Says Now</th>
+                    <th>Change It To (Matches Live App)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Sec. 1.2 (Customer Dashboard)</td>
+                    <td>Says customer signs up first, gets link, and sees "panel model, battery, inverter, installation date, and warranty".</td>
+                    <td>Staff records the walk-in sale first to issue the QR/access link; customer sets a password and accepts warranty/repair-fee terms. Dashboard shows <strong>solar unit model, wattage, serial number, purchase date, branch, and warranty countdown</strong> (no inverter or installation date).</td>
+                  </tr>
+                  <tr>
+                    <td>Sec. 1.6 (Definition of Terms)</td>
+                    <td>O2O mentions only "Quiapo, Manila".</td>
+                    <td>Mention both physical branches: <strong>Quiapo, Manila and Cavite</strong>.</td>
+                  </tr>
+                  <tr>
+                    <td>Sec. 5.1.1 (Figure 9 Catalog)</td>
+                    <td>Says catalog shows "In Stock" vs "Out of Stock" badges and filters IP65 / IP67.</td>
+                    <td>Public catalog <strong>hides out-of-stock items</strong> (visible only to staff/admin) and filters <strong>IP65, IP66, and IP67</strong>.</td>
+                  </tr>
+                  <tr>
+                    <td>Sec. 5.1.1 &amp; 5.1.2 (CTA Buttons)</td>
+                    <td>Says button reads "Inquire / Request Quote".</td>
+                    <td>Actual buttons read <strong>"Reserve for Store Pickup"</strong> and <strong>"Inquire Now"</strong> (and <strong>"Inquire this"</strong> in the Matcher).</td>
+                  </tr>
+                  <tr>
+                    <td>Sec. 5.1.1 (Figure 24 Images Screen)</td>
+                    <td>Describes a standalone "Images Screen" in the sidebar.</td>
+                    <td>Note that image management is integrated inside the <strong>Products Catalog</strong> screen (or remove Figure 24 if the standalone menu is gone).</td>
+                  </tr>
+                  <tr>
+                    <td>Sec. 5.1.2 (Fault Diagnostics)</td>
+                    <td>Lists 5 symptoms, "6–8 hours" sun, "High / Medium / Low" severity, and typo "Critical Critical".</td>
+                    <td>Update to <strong>6 symptoms</strong> (include "Light Stays ON During Bright Daytime"), <strong>4–6 peak sun hours</strong>, <strong>Critical / Moderate / Mild</strong> severity labels, and fix "Critical Critical" &rarr; "Critical".</td>
+                  </tr>
+                  <tr>
+                    <td>Ch. 6.3 (Email Recommendation)</td>
+                    <td>Recommends adding an automated email notification service.</td>
+                    <td>Clarify this means <strong>status-change alerts</strong> (when a quote or warranty claim changes stage), since purchase receipts and inquiry passes already send emails automatically.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </label>
+
+        <label class="task" data-id="pap-10">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix numbering, respondent count, and blank Approval Sheet placeholders</span>
+              <span class="badge badge-gray">Quick Editorial Polish</span>
+              <span class="task-where">Front Pages, Tables 13 &amp; 20, Ch. 5.2</span>
+            </div>
+            <p class="task-body">
+              (1) Fill in the real project title, proponent names, adviser name, and panelist names on the two Approval Sheets at the start of the paper.
+              (2) Rename <strong>Table 13</strong> from "Unit Testing" to <strong>"Integration Testing"</strong>.
+              (3) Fix the duplicate <strong>Table 20</strong> (both Security and Maintainability are labeled Table 20 — renumber Maintainability through Summary as Tables 21–24 and update the List of Tables).
+              (4) Reconcile the IT student count: Chapter 5.2 intro and Chapter 6.1 say <strong>22 IT students</strong> (27 technical total), while Sections 5.2.3 and 5.2.7 say <strong>21 IT students</strong> (26 technical total) — make both match your actual Google Forms sheet.
+            </p>
+          </div>
+        </label>
+      </div>
+    </section>
+
+    <!-- SECTION 5: REVISION MATRIX CHANGES -->
+    <section class="section" data-category="matrix">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">5. Revision Matrix Changes (Before Submission to Panelists)</h2>
+          <p class="section-desc">
+            Remember the rubric at the bottom of your Revision Matrix: compliance is graded on your <strong>first submission</strong>. Catching this copy-paste mix-up right now will protect your grade.
+          </p>
+        </div>
+        <span class="badge badge-red">Urgent Fix</span>
+      </div>
+
+      <div class="task-list">
+        <label class="task" data-id="mat-1">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fix the wrong first sentence in Ms. Jessel Tejano's Plan of Action</span>
+              <span class="badge badge-red">Critical Matrix Mix-Up</span>
+              <span class="task-where">Revision Matrix &rarr; Row 1 (Ms. Jessel Tejano, LPT)</span>
+            </div>
+            <div class="compare">
+              <div class="compare-box compare-now">
+                <strong>What It Says Now (Wrong Item!)</strong>
+                "Added a warranty policy notice for paid customer damage repairs. Added Open or Closed status for Quiapo and Cavite. Blocked Sundays and bookings outside 8 AM to 5:30 PM. Disabled File Claim after one request per purchased solar unit."
+                <br><em>(Completely forgot to answer her first comment: '"Approve for release" change the term used.')</em>
+              </div>
+              <div class="compare-box compare-fix">
+                <strong>Change It To</strong>
+                "Renamed 'Approved for Release' to 'Approved for Repair / Replacement' and 'Ready for Release / Pickup' across staff, admin, and customer views. Added live Open or Closed status for Quiapo and Cavite branches. Blocked Sundays and bookings outside 8:00 AM to 5:30 PM. Disabled File Claim after one request per purchased solar unit."
+              </div>
+            </div>
+          </div>
+        </label>
+
+        <label class="task" data-id="mat-2">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Strengthen Mr. Jay Vee L. Capiral's Plan of Action once website fixes are done</span>
+              <span class="badge badge-amber">Sir Capiral Row</span>
+              <span class="task-where">Revision Matrix &rarr; Row 3 (Mr. Jay Vee L. Capiral)</span>
+            </div>
+            <div class="compare">
+              <div class="compare-box compare-now">
+                <strong>What It Says Now</strong>
+                "Removed sliders so customers type wattage, quantity, and exact budget. Required customers to accept repair fees for mishandled solar units."
+              </div>
+              <div class="compare-box compare-fix">
+                <strong>Suggested Stronger Version (After App Updates)</strong>
+                "Removed sliders in the Product Matcher so customers directly type wattage, quantity, and exact budget alongside location, light style, and mounting choices. Implemented a customer-damage repair-fee policy requiring explicit acknowledgment upon first Customer Portal access and Warranty Claim filing, displayed on the Diagnostic Verdict screen, and documented on declined claims."
+              </div>
+            </div>
+          </div>
+        </label>
+
+        <label class="task" data-id="mat-3">
+          <input type="checkbox">
+          <div>
+            <div class="task-header">
+              <span class="task-title">Fill in all blank header fields, Page Numbers, and Remarks</span>
+              <span class="badge badge-amber">Required for Signing</span>
+              <span class="task-where">Revision Matrix &rarr; Top Header &amp; Columns 4–5</span>
+            </div>
+            <p class="task-body">
+              Fill in Student Name, Program (BSIT), Oral Defense Date, Semester, Academic Year, and the exact <strong>Page Numbers</strong> in the final updated manuscript where each panelist's change appears (for example, Chapter 1.2, Chapter 4.3.3 DFD, Chapter 4.3.5 Data Dictionary, and Chapter 5.1.1–5.1.2 screenshots/descriptions).
+            </p>
+          </div>
+        </label>
+      </div>
+    </section>
+
+    <!-- RECOMMENDED EXECUTION ORDER -->
+    <section class="section" data-category="all-always">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title">Recommended Step-by-Step Order</h2>
+          <p class="section-desc">Follow this exact sequence so you never have to redo screenshots or page numbers twice.</p>
+        </div>
+        <span class="badge badge-gray">Game Plan</span>
+      </div>
+
+      <div class="order-steps">
+        <div class="order-card">
+          <span class="order-num">1</span>
+          <h3>Update the Website First</h3>
+          <p>Finish Sir Capiral's repair-fee notices/checkboxes, Diagnostic Step 5 display, Customer Portal "Approved for Release" rename, required decline reason, and 24-month warranty default.</p>
+        </div>
+        <div class="order-card">
+          <span class="order-num">2</span>
+          <h3>Make the 5 DFD Tweaks</h3>
+          <p>Edit your existing DFD HTML file (do not remake from scratch), keep your red rejection arrows, remove D2 &amp; "rule", and export a fresh PNG.</p>
+        </div>
+        <div class="order-card">
+          <span class="order-num">3</span>
+          <h3>Update the Paper &amp; Screenshots</h3>
+          <p>Insert the updated DFD PNG and fresh screenshots of the updated Customer Portal/Step 5/Matcher, then apply the Paper text &amp; table fixes.</p>
+        </div>
+        <div class="order-card">
+          <span class="order-num">4</span>
+          <h3>Finalize Revision Matrix</h3>
+          <p>Fix Ms. Tejano's row, polish Sir Capiral's row, and enter the exact final page numbers from your exported manuscript.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'jdsolar_capstone_alignment_checks_v1';
+    const tasks = Array.from(document.querySelectorAll('.task'));
+    const sections = Array.from(document.querySelectorAll('.section'));
+    const tabButtons = Array.from(document.querySelectorAll('.tab-btn'));
+    const progressText = document.getElementById('progressText');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function loadState() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
+      } catch {
+        return {};
+      }
+    }
+
+    function saveState(state) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // ignore storage restrictions
+      }
+    }
+
+    function updateProgress() {
+      const total = tasks.length;
+      const done = tasks.filter(t => t.querySelector('input[type="checkbox"]').checked).length;
+      progressText.textContent = `${done} of ${total} done`;
+    }
+
+    const saved = loadState();
+    tasks.forEach(task => {
+      const id = task.dataset.id;
+      const cb = task.querySelector('input[type="checkbox"]');
+      if (saved[id]) {
+        cb.checked = true;
+        task.classList.add('done');
+      }
+      cb.addEventListener('change', () => {
+        const next = loadState();
+        next[id] = cb.checked;
+        saveState(next);
+        task.classList.toggle('done', cb.checked);
+        updateProgress();
+      });
+    });
+
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        tabButtons.forEach(b => b.classList.toggle('active', b === btn));
+        sections.forEach(sec => {
+          const cat = sec.dataset.category;
+          if (filter === 'all' || cat === 'all-always' || cat === filter) {
+            sec.classList.remove('hidden');
+          } else {
+            sec.classList.add('hidden');
+          }
+        });
+      });
+    });
+
+    resetBtn.addEventListener('click', () => {
+      if (!confirm('Clear all checked items?')) return;
+      saveState({});
+      tasks.forEach(task => {
+        task.querySelector('input[type="checkbox"]').checked = false;
+        task.classList.remove('done');
+      });
+      updateProgress();
+    });
+
+    updateProgress();
+  </script>
+</body>
+</html>

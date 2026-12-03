@@ -16,7 +16,7 @@ We expanded `warranty_claims.status` and the Staff Workspace / Admin Console Kan
 5. `resolved` — **Handover Complete**
 6. `rejected` — **Declined**
 
-On the Customer Portal (`ClaimTrackerCard`), we intentionally keep the simplified 3-step lifecycle stepper (`Diagnostic Intake` -> `Approved for Release` -> `Handover Complete`), mapping `checking` into step 1 (`Diagnostic Intake`) and `ready_for_release` into step 2 (`Approved for Release`) while still displaying the exact status badge and technician notes.
+On the Customer Portal (`ClaimTrackerCard`), we keep the simplified 3-step lifecycle stepper (`Diagnostic Intake` -> `Approved / Ready for Pickup` -> `Handover Complete`), mapping `checking` into step 1 (`Diagnostic Intake`) and `ready_for_release` into step 2 (`Approved / Ready for Pickup`) while displaying the exact status badge, technician notes, and an explicit cannot-resubmit + Paid Repair Policy notice when `rejected`.
 
 ## Consequences
 
