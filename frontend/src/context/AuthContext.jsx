@@ -63,6 +63,17 @@ export const AuthProvider = ({ children }) => {
             .maybeSingle()
 
           if (!emailErr && custByEmail) {
+            if (!custByEmail.user_id && custByEmail.id) {
+              try {
+                await supabase
+                  .from('customers')
+                  .update({ user_id: userId })
+                  .eq('id', custByEmail.id)
+                  .is('user_id', null)
+              } catch {
+                // ignore best-effort self-heal errors
+              }
+            }
             if (custByEmail.access_token) {
               localStorage.setItem('jd_customer_token', custByEmail.access_token)
             }
@@ -211,9 +222,9 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user])
 
-  // Inactivity session watchdog for authenticated accounts (Customer, Staff, Admin)
+  // Inactivity session watchdog for customer accounts only (verified or unverified)
   useEffect(() => {
-    if (!user) return
+    if (!user || role !== 'customer') return
 
     // Initialize or verify activity timestamp upon authentication
     const currentStamp = localStorage.getItem('jd_last_activity_timestamp')
@@ -276,7 +287,7 @@ export const AuthProvider = ({ children }) => {
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       clearInterval(watchdogInterval)
     }
-  }, [user, handleTimeoutSignOut])
+  }, [user, role, handleTimeoutSignOut])
 
   const setCustomerSession = (token, email) => {
     if (token) {

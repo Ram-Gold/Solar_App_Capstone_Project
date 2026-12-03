@@ -218,4 +218,44 @@ describe('Inactivity Session Timeout Watchdog', () => {
     expect(localStorage.getItem('jd_customer_email')).toBe('sleep.user@jdsolar.ph')
     expect(window.location.href).toBe('/login?reason=timeout')
   })
+
+  it('does not enforce timeout for staff or admin accounts', async () => {
+    const { supabase } = await import('../../lib/supabaseClient')
+    supabase.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: 'staff-1', email: 'staff@jdsolar.ph' } } },
+      error: null
+    })
+    supabase.from.mockImplementation((table) => ({
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      ilike: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: table === 'staff' ? { id: 'staff-1' } : null,
+        error: null
+      })
+    }))
+
+    window.location.href = 'http://localhost:5173/staff'
+    window.location.pathname = '/staff'
+
+    render(
+      <AuthProvider>
+        <TestConsumer />
+      </AuthProvider>
+    )
+
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    await act(async () => {
+      vi.advanceTimersByTime(30 * 60 * 1000)
+    })
+
+    expect(window.location.href).toBe('http://localhost:5173/staff')
+    expect(localStorage.getItem('jd_last_activity_timestamp')).toBeNull()
+  })
 })
